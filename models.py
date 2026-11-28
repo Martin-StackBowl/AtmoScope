@@ -1,0 +1,181 @@
+"""Domain models for AtmoScope weather data, location, and settings."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+
+@dataclass
+class Location:
+    """Represents a geographic location for weather queries."""
+
+    name: str
+    country: str
+    latitude: float
+    longitude: float
+    timezone: str = "auto"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Location:
+        return cls(
+            name=str(data["name"]),
+            country=str(data.get("country", "")),
+            latitude=float(data["latitude"]),
+            longitude=float(data["longitude"]),
+            timezone=str(data.get("timezone", "auto")),
+        )
+
+
+@dataclass
+class CurrentWeather:
+    """Current weather conditions and atmospheric details."""
+
+    temperature_c: float
+    apparent_temperature_c: float
+    weather_code: int
+    condition: str
+    icon_key: str
+    is_day: bool
+    humidity: int
+    wind_speed_kmh: float
+    uv_index: float
+    uv_label: str
+    precipitation_probability: int
+    sunrise: str
+    sunset: str
+    visibility_km: float
+    updated_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> CurrentWeather:
+        return cls(
+            temperature_c=float(data["temperature_c"]),
+            apparent_temperature_c=float(data["apparent_temperature_c"]),
+            weather_code=int(data["weather_code"]),
+            condition=str(data["condition"]),
+            icon_key=str(data["icon_key"]),
+            is_day=bool(data.get("is_day", True)),
+            humidity=int(data["humidity"]),
+            wind_speed_kmh=float(data["wind_speed_kmh"]),
+            uv_index=float(data["uv_index"]),
+            uv_label=str(data["uv_label"]),
+            precipitation_probability=int(data["precipitation_probability"]),
+            sunrise=str(data["sunrise"]),
+            sunset=str(data["sunset"]),
+            visibility_km=float(data["visibility_km"]),
+            updated_at=str(data["updated_at"]),
+        )
+
+
+@dataclass
+class HourlyForecastItem:
+    """Single hourly forecast entry."""
+
+    time_iso: str
+    hour_label: str
+    temperature_c: float
+    weather_code: int
+    condition: str
+    icon_key: str
+    is_day: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HourlyForecastItem:
+        return cls(
+            time_iso=str(data["time_iso"]),
+            hour_label=str(data["hour_label"]),
+            temperature_c=float(data["temperature_c"]),
+            weather_code=int(data["weather_code"]),
+            condition=str(data["condition"]),
+            icon_key=str(data["icon_key"]),
+            is_day=bool(data.get("is_day", True)),
+        )
+
+
+@dataclass
+class DailyForecastItem:
+    """Single daily forecast entry."""
+
+    date_iso: str
+    day_label: str
+    temp_max_c: float
+    temp_min_c: float
+    weather_code: int
+    condition: str
+    icon_key: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DailyForecastItem:
+        return cls(
+            date_iso=str(data["date_iso"]),
+            day_label=str(data["day_label"]),
+            temp_max_c=float(data["temp_max_c"]),
+            temp_min_c=float(data["temp_min_c"]),
+            weather_code=int(data["weather_code"]),
+            condition=str(data["condition"]),
+            icon_key=str(data["icon_key"]),
+        )
+
+
+@dataclass
+class WeatherData:
+    """Complete weather snapshot persisted to local JSON."""
+
+    location: Location
+    current: CurrentWeather
+    hourly: list[HourlyForecastItem] = field(default_factory=list)
+    daily: list[DailyForecastItem] = field(default_factory=list)
+    fetched_at_iso: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "location": self.location.to_dict(),
+            "current": self.current.to_dict(),
+            "hourly": [item.to_dict() for item in self.hourly],
+            "daily": [item.to_dict() for item in self.daily],
+            "fetched_at_iso": self.fetched_at_iso,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> WeatherData:
+        return cls(
+            location=Location.from_dict(data["location"]),
+            current=CurrentWeather.from_dict(data["current"]),
+            hourly=[HourlyForecastItem.from_dict(x) for x in data.get("hourly", [])],
+            daily=[DailyForecastItem.from_dict(x) for x in data.get("daily", [])],
+            fetched_at_iso=str(data.get("fetched_at_iso", "")),
+        )
+
+
+@dataclass
+class AppSettings:
+    """User preferences persisted across launches."""
+
+    appearance: str = "system"  # "light" | "dark" | "system"
+    unit: str = "C"  # "C" | "F"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> AppSettings:
+        appearance = str(data.get("appearance", "system")).lower()
+        if appearance not in {"light", "dark", "system"}:
+            appearance = "system"
+        unit = str(data.get("unit", "C")).upper()
+        if unit not in {"C", "F"}:
+            unit = "C"
+        return cls(appearance=appearance, unit=unit)

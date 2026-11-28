@@ -1,0 +1,333 @@
+"""Open-Meteo weather, geocoding, and IP geolocation client."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+import httpx
+
+from models import (
+    CurrentWeather,
+    DailyForecastItem,
+    HourlyForecastItem,
+    Location,
+    WeatherData,
+)
+
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+IP_WHO_URL = "https://ipwho.is/"
+IP_API_URL = "http://ip-api.com/json/"
+REQUEST_TIMEOUT = 10.0
+
+
+class NetworkError(Exception):
+    """Raised when a network request fails or times out."""
+
+
+WMO_CODES: dict[int, tuple[str, str]] = {
+    0: ("Clear", "clear"),
+    1: ("Mainly clear", "clear"),
+    2: ("Partly cloudy", "partly_cloudy"),
+    3: ("Cloudy", "cloudy"),
+    45: ("Foggy", "fog"),
+    48: ("Depositing rime fog", "fog"),
+    51: ("Light drizzle", "rain"),
+    53: ("Drizzle", "rain"),
+    55: ("Dense drizzle", "rain"),
+    56: ("Freezing drizzle", "rain"),
+    57: ("Dense freezing drizzle", "rain"),
+    61: ("Light rain", "rain"),
+    63: ("Rain", "rain"),
+    65: ("Heavy rain", "rain"),
+    66: ("Freezing rain", "rain"),
+    67: ("Heavy freezing rain", "rain"),
+    71: ("Light snow", "snow"),
+    73: ("Snow", "snow"),
+    75: ("Heavy snow", "snow"),
+    77: ("Snow grains", "snow"),
+    80: ("Rain showers", "rain"),
+    81: ("Moderate showers", "rain"),
+    82: ("Violent showers", "rain"),
+    85: ("Snow showers", "snow"),
+    86: ("Heavy snow showers", "snow"),
+    95: ("Thunderstorm", "thunder"),
+    96: ("Thunderstorm with hail", "thunder"),
+    99: ("Severe thunderstorm", "thunder"),
+}
+
+
+def wmo_to_info(code: int, is_day: bool = True) -> tuple[str, str]:
+    """Map WMO weather code to (condition_label, icon_key)."""
+    condition, icon = WMO_CODES.get(code, ("Cloudy", "cloudy"))
+    if icon == "clear":
+        icon = "clear_day" if is_day else "clear_night"
+    elif icon == "partly_cloudy" and not is_day:
+        icon = "partly_cloudy_night"
+    return condition, icon
+
+
+def uv_category(uv: float) -> str:
+    """Return human-readable UV index level."""
+    if uv < 3:
+        return "Low"
+    if uv < 6:
+        return "Moderate"
+    if uv < 8:
+        return "High"
+    if uv < 11:
+        return "Very high"
+    return "Extreme"
+
+
+async def detect_location_by_ip() -> Location:
+    """Detect approximate city/coordinates via IP geolocation (no OS permissions)."""
+    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+        try:
+            resp = await client.get(IP_WHO_URL)
+            resp.raise_for_status()
+            data = resp.json()
+            if data.get("success") and data.get("latitude") is not None:
+                return Location(
+                    name=str(data.get("city") or data.get("region") or "Your area"),
+                    country=str(data.get("country") or ""),
+                    latitude=float(data["latitude"]),
+                    longitude=float(data["longitude"]),
+                    timezone=str(data.get("timezone", {}).get("id") or "auto"),
+                )
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            pass
+
+        try:
+            resp = await client.get(IP_API_URL)
+            resp.raise_for_status()
+            data = resp.json()
+            if data.get("status") == "success":
+                return Location(
+                    name=str(data.get("city") or data.get("regionName") or "Your area"),
+                    country=str(data.get("country") or ""),
+                    latitude=float(data["lat"]),
+                    longitude=float(data["lon"]),
+                    timezone=str(data.get("timezone") or "auto"),
+                )
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            raise NetworkError(
+                "No network connection. Connect to the internet to load weather."
+            ) from exc
+
+    raise NetworkError("Could not detect your location. Please search for a city.")
+
+
+async def search_locations(query: str, count: int = 6) -> list[Location]:
+    """Search cities worldwide using the Open-Meteo Geocoding API."""
+    cleaned = query.strip()
+    if not cleaned:
+        return []
+
+    params = {
+        "name": cleaned,
+        "count": count,
+        "language": "en",
+        "format": "json",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            resp = await client.get(GEOCODING_URL, params=params)
+            resp.raise_for_status()
+            data = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise NetworkError(
+            "Unable to search locations. Check your internet connection."
+        ) from exc
+
+    results = data.get("results") or []
+    locations: list[Location] = []
+    for item in results:
+        locations.append(
+            Location(
+                name=str(item["name"]),
+                country=str(item.get("country") or item.get("admin1") or ""),
+                latitude=float(item["latitude"]),
+                longitude=float(item["longitude"]),
+                timezone=str(item.get("timezone") or "auto"),
+            )
+        )
+    return locations
+
+
+async def fetch_weather(location: Location) -> WeatherData:
+    """Fetch current, hourly, and 7-day weather in one Open-Meteo request."""
+    params: dict[str, Any] = {
+        "latitude": location.latitude,
+        "longitude": location.longitude,
+        "timezone": location.timezone or "auto",
+        "forecast_days": 7,
+        "current": ",".join(
+            [
+                "temperature_2m",
+                "relative_humidity_2m",
+                "apparent_temperature",
+                "is_day",
+                "weather_code",
+                "wind_speed_10m",
+            ]
+        ),
+        "hourly": ",".join(
+            [
+                "temperature_2m",
+                "weather_code",
+                "precipitation_probability",
+                "visibility",
+                "uv_index",
+                "is_day",
+            ]
+        ),
+        "daily": ",".join(
+            [
+                "weather_code",
+                "temperature_2m_max",
+                "temperature_2m_min",
+                "sunrise",
+                "sunset",
+                "uv_index_max",
+                "precipitation_probability_max",
+            ]
+        ),
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            resp = await client.get(FORECAST_URL, params=params)
+            resp.raise_for_status()
+            payload = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise NetworkError(
+            "No network connection. Could not refresh weather data."
+        ) from exc
+
+    return _parse_weather_payload(location, payload)
+
+
+def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> WeatherData:
+    """Parse Open-Meteo JSON response into WeatherData."""
+    current_raw = payload["current"]
+    hourly_raw = payload["hourly"]
+    daily_raw = payload["daily"]
+
+    current_time_str = str(current_raw["time"])
+    current_hour_prefix = current_time_str[:13]  # YYYY-MM-DDTHH
+    hourly_times: list[str] = hourly_raw.get("time", [])
+
+    # Locate the current hour index in hourly arrays for visibility/precip/UV
+    hour_idx = 0
+    for idx, t in enumerate(hourly_times):
+        if t[:13] == current_hour_prefix:
+            hour_idx = idx
+            break
+
+    is_day = bool(current_raw.get("is_day", 1))
+    current_code = int(current_raw["weather_code"])
+    condition, icon_key = wmo_to_info(current_code, is_day=is_day)
+
+    uv_list = hourly_raw.get("uv_index", [])
+    uv_val = float(uv_list[hour_idx]) if hour_idx < len(uv_list) and uv_list[hour_idx] is not None else 0.0
+
+    precip_list = hourly_raw.get("precipitation_probability", [])
+    precip_val = (
+        int(precip_list[hour_idx])
+        if hour_idx < len(precip_list) and precip_list[hour_idx] is not None
+        else 0
+    )
+
+    vis_list = hourly_raw.get("visibility", [])
+    vis_m = float(vis_list[hour_idx]) if hour_idx < len(vis_list) and vis_list[hour_idx] is not None else 10000.0
+    vis_km = round(vis_m / 1000.0, 1)
+
+    sunrise_raw = (daily_raw.get("sunrise") or [""])[0]
+    sunset_raw = (daily_raw.get("sunset") or [""])[0]
+    sunrise_str = sunrise_raw.split("T")[-1][:5] if "T" in sunrise_raw else "--:--"
+    sunset_str = sunset_raw.split("T")[-1][:5] if "T" in sunset_raw else "--:--"
+
+    updated_str = (
+        current_time_str.split("T")[-1][:5]
+        if "T" in current_time_str
+        else datetime.now().strftime("%H:%M")
+    )
+
+    current = CurrentWeather(
+        temperature_c=float(current_raw["temperature_2m"]),
+        apparent_temperature_c=float(current_raw["apparent_temperature"]),
+        weather_code=current_code,
+        condition=condition,
+        icon_key=icon_key,
+        is_day=is_day,
+        humidity=int(current_raw["relative_humidity_2m"]),
+        wind_speed_kmh=float(current_raw["wind_speed_10m"]),
+        uv_index=uv_val,
+        uv_label=uv_category(uv_val),
+        precipitation_probability=precip_val,
+        sunrise=sunrise_str,
+        sunset=sunset_str,
+        visibility_km=vis_km,
+        updated_at=updated_str,
+    )
+
+    # Next 24 hours starting at current hour
+    hourly_items: list[HourlyForecastItem] = []
+    temps = hourly_raw.get("temperature_2m", [])
+    codes = hourly_raw.get("weather_code", [])
+    is_days = hourly_raw.get("is_day", [])
+
+    end_idx = min(hour_idx + 24, len(hourly_times))
+    for i in range(hour_idx, end_idx):
+        t_iso = str(hourly_times[i])
+        hh_mm = t_iso.split("T")[-1][:5] if "T" in t_iso else t_iso
+        h_is_day = bool(is_days[i]) if i < len(is_days) else True
+        h_code = int(codes[i]) if i < len(codes) else 0
+        h_cond, h_icon = wmo_to_info(h_code, is_day=h_is_day)
+        hourly_items.append(
+            HourlyForecastItem(
+                time_iso=t_iso,
+                hour_label="Now" if i == hour_idx else hh_mm,
+                temperature_c=float(temps[i]),
+                weather_code=h_code,
+                condition=h_cond,
+                icon_key=h_icon,
+                is_day=h_is_day,
+            )
+        )
+
+    # 7-day forecast
+    daily_items: list[DailyForecastItem] = []
+    d_dates = daily_raw.get("time", [])
+    d_codes = daily_raw.get("weather_code", [])
+    d_max = daily_raw.get("temperature_2m_max", [])
+    d_min = daily_raw.get("temperature_2m_min", [])
+
+    for i, d_str in enumerate(d_dates):
+        d_code = int(d_codes[i]) if i < len(d_codes) else 0
+        d_cond, d_icon = wmo_to_info(d_code, is_day=True)
+        if i == 0:
+            day_label = "Today"
+        else:
+            day_label = datetime.strptime(d_str, "%Y-%m-%d").strftime("%a")
+        daily_items.append(
+            DailyForecastItem(
+                date_iso=str(d_str),
+                day_label=day_label,
+                temp_max_c=float(d_max[i]),
+                temp_min_c=float(d_min[i]),
+                weather_code=d_code,
+                condition=d_cond,
+                icon_key=d_icon,
+            )
+        )
+
+    return WeatherData(
+        location=location,
+        current=current,
+        hourly=hourly_items,
+        daily=daily_items,
+        fetched_at_iso=datetime.now().isoformat(timespec="seconds"),
+    )

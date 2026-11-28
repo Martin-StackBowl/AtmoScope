@@ -1,0 +1,31 @@
+Capstone Practical activity: Build and submit your link for the final product here
+Completion requirements
+Opened: Thursday, 13 August 2026, 12:00 AM
+How to submit your Flet project
+
+1. Clean your project folder. Delete the following if they exist, because they’re large and not needed:
+
+.venv or venv
+__pycache__
+build or dist
+Keep everything else: main.py, assets, pyproject.toml or requirements.txt, and any other files your app uses.
+
+2. Name your folder yourname_projectname with no spaces (e.g. thulani_quiz_app).
+
+3. Zip the folder.
+
+Windows: right-click the folder, then Send to, then Compressed (zipped) folder.
+macOS: right-click the folder, then Compress.
+Linux: right-click the folder, then Compress..., choose .zip, and click Create.
+4. Check the zip. Open it and make sure your project files are inside, with main.py easy to find.
+
+5. Upload to Moodle.
+
+Open the assignment in this course and click Add submission.
+Drag your .zip file into the file box, then click Save changes.
+Check that your file is listed. If the status says Draft (not submitted), click Submit assignment and confirm.
+Common mistakes
+
+Uploading the folder instead of the .zip.
+Leaving the .venv folder in, which makes the zip huge. Moodle may reject it as too big.
+Zipping the wrong folder.

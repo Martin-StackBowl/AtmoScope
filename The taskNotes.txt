@@ -1,0 +1,43 @@
+[CAPSTONE APP – BUILD, TEST & REFINE
+Section outline
+The section includes buildimng of APKs
+
+• Build sprint: translating the approved design brief into working code
+• Debugging strategies: print debugging, error messages, isolating bugs systematically
+• Peer testing and iterative feedback cycles
+• UI polish: icons, colour consistency, spacing, and layout refinement
+• Packaging basics: folder structure, assets organisation, README
+
+TO BE MOVVED:
+
+ VIDEO DEMO GUIDE
+
+Live-build a weather app: fetch data from Open-Meteo (free, no API key required), parse the JSON response, and display city, temperature, and conditions in a styled Flet interface. Show how to handle network errors with a userfriendly message in the UI.
+
+[REST API explained] [Open-Meteo live demo] [Flet + requests integration]
+
+Learner Activity — Live Data Dashboard App
+
+Choose a free public API (weather, public holidays, a joke API, or exchange rates) and build a Flet app that fetches and displays the data attractively, with a Refresh button and a clear error message for failed network requests.
+
+DELIVERABLE: Dashboard app folder + 2-minute screen recording]
+
+
+1. The Software Development Process
+A working app is rarely built in one pass. The standard process is plan (confirm your Week 3 design brief), design (finalise your data model and screens), build (write the code), test (check it actually works), and iterate (fix what's broken and improve what's rough) — then loop back through build-test-iterate repeatedly until the deadline. Treating the process as a single loop, rather than one long build phase followed by a rushed test at the end, is what keeps a capstone project on track.
+
+2. Integrating Everything You've Learned
+Your capstone app should bring together every previous unit: at least one class modelling a real entity (Unit 4), data that persists via a JSON file or a live API (Units 4 and 7), and a multi-view Flet interface with consistent theming (Units 5 and 6). The goal is not to use every technique for its own sake, but to combine them naturally — for example, a class representing an expense, saved to JSON, displayed across a Home view and a History view.
+
+3. Debugging Strategies
+When code doesn't work, resist the urge to guess randomly. Read the full traceback from the bottom up — the last line names the exception type and message, and the lines above show exactly which function calls led there. Print debugging (temporarily adding print() statements to show a variable's value at a specific point) is a fast, simple way to confirm what your code is actually doing versus what you assumed it was doing. Isolate the bug by testing the smallest possible piece of code that reproduces the problem, rather than debugging the whole app at once.
+
+4. Peer Testing and Iterative Feedback
+A peer who has never seen your app will use it differently than you do, and will find problems invisible to you as the builder — confusing labels, a button that doesn't do what its text implies, or a flow that's obvious to you but not to a stranger. A useful peer test gives your partner no instructions beyond the app's stated purpose, and asks them to try to complete its main task while you watch silently and take notes on where they hesitate or get stuck.
+
+5. UI Polish
+In the final stretch, small details create a large perceived quality difference: consistent spacing and padding across every screen, a single accent colour theme applied everywhere (via page.theme, not scattered per-control), readable font sizes, and icons that reinforce rather than replace text labels. Polish should be applied last, after core functionality works — polishing a broken feature wastes time that should go toward fixing it.
+
+6. Packaging and Documentation
+A finished submission needs more than working code: a clear folder structure (main.py, any supporting modules, a data or assets folder), and a short README explaining what the app does and how to run it. This is not bureaucracy — it is what allows an assessor (or a future employer) to understand and run your work without asking you questions first.
+
