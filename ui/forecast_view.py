@@ -134,7 +134,12 @@ def build_forecast_view(
                                 spacing=16,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
-                                    weather_icon(item.icon_key, palette, size=28),
+                                    ft.Container(
+                                        width=28,
+                                        height=28,
+                                        alignment=ft.Alignment.CENTER,
+                                        content=weather_icon(item.icon_key, palette, size=28),
+                                    ),
                                     ft.Container(
                                         width=46,
                                         alignment=ft.Alignment.CENTER_RIGHT,
@@ -207,7 +212,12 @@ def build_forecast_view(
                                 spacing=16,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
-                                    weather_icon(item.icon_key, palette, size=28),
+                                    ft.Container(
+                                        width=28,
+                                        height=28,
+                                        alignment=ft.Alignment.CENTER,
+                                        content=weather_icon(item.icon_key, palette, size=28),
+                                    ),
                                     ft.Row(
                                         spacing=8,
                                         vertical_alignment=ft.CrossAxisAlignment.CENTER,

@@ -10,105 +10,55 @@ from ui.theme import ThemePalette
 
 
 def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.Control:
-    """Render a clean weather icon matching the AtmoScope visual style."""
+    """Render a weather icon — M3 glyphs for single-colour conditions,
+    SVG assets for multi-colour composites."""
+    mode = "darkmode" if palette.is_dark else "lightmode"
+
+    def _svg(name: str) -> ft.Control:
+        return ft.Image(
+            src=f"weather_icons/{mode}/{name}_{mode}.svg",
+            width=size,
+            height=size,
+            fit=ft.BoxFit.CONTAIN,
+        )
+
     if icon_key == "clear_day":
         return ft.Icon(ft.Icons.WB_SUNNY_ROUNDED, color=palette.sun, size=size)
 
     if icon_key == "clear_night":
         return ft.Icon(ft.Icons.NIGHTLIGHT_ROUND, color=palette.sun, size=size * 0.9)
 
-    if icon_key in ("partly_cloudy", "partly_cloudy_night"):
-        sun_size = size * 0.44
-        cloud_size = size * 0.85
-        return ft.Container(
-            width=size,
-            height=size,
-            content=ft.Stack(
-                controls=[
-                    ft.Container(
-                        left=size * 0.1,
-                        top=size * 0.04,
-                        width=sun_size,
-                        height=sun_size,
-                        border_radius=sun_size / 2,
-                        bgcolor=palette.sun,
-                    )
-                    if icon_key == "partly_cloudy"
-                    else ft.Container(
-                        left=size * 0.08,
-                        top=size * 0.02,
-                        content=ft.Icon(
-                            ft.Icons.NIGHTLIGHT_ROUND,
-                            color=palette.sun,
-                            size=sun_size,
-                        ),
-                    ),
-                    ft.Container(
-                        left=size * 0.12,
-                        top=size * 0.14,
-                        content=ft.Icon(
-                            ft.Icons.CLOUD_ROUNDED,
-                            color=palette.cloud,
-                            size=cloud_size,
-                        ),
-                    ),
-                ]
-            ),
-        )
+    if icon_key == "partly_cloudy":
+        return _svg("partly_cloudy_day")
+
+    if icon_key == "partly_cloudy_night":
+        return _svg("partly_cloudy_night")
 
     if icon_key == "cloudy":
         return ft.Icon(ft.Icons.CLOUD_ROUNDED, color=palette.cloud, size=size)
 
     if icon_key == "fog":
-        return ft.Icon(
-            ft.Icons.CLOUD_QUEUE_ROUNDED, color=palette.text_secondary, size=size
-        )
+        return ft.Icon(ft.Icons.FOGGY, color=palette.cloud, size=size)
+
+    if icon_key == "rain_light":
+        return _svg("rainy_light")
 
     if icon_key == "rain":
-        cloud_size = size * 0.72
-        drop_size = size * 0.28
-        return ft.Container(
-            width=size,
-            height=size,
-            content=ft.Stack(
-                controls=[
-                    ft.Container(
-                        left=(size - cloud_size) / 2,
-                        top=0,
-                        content=ft.Icon(
-                            ft.Icons.CLOUD_ROUNDED,
-                            color=palette.cloud,
-                            size=cloud_size,
-                        ),
-                    ),
-                    ft.Container(
-                        left=size * 0.22,
-                        top=size * 0.66,
-                        content=ft.Icon(
-                            ft.Icons.WATER_DROP_ROUNDED,
-                            color=palette.cloud,
-                            size=drop_size,
-                        ),
-                    ),
-                    ft.Container(
-                        left=size * 0.48,
-                        top=size * 0.66,
-                        content=ft.Icon(
-                            ft.Icons.WATER_DROP_ROUNDED,
-                            color=palette.cloud,
-                            size=drop_size,
-                        ),
-                    ),
-                ]
-            ),
-        )
+        return _svg("rainy")
+
+    if icon_key == "rain_heavy":
+        return _svg("rainy_heavy")
 
     if icon_key == "snow":
-        return ft.Icon(ft.Icons.AC_UNIT_ROUNDED, color=palette.accent, size=size)
+        return ft.Icon(ft.Icons.SNOWING, color=palette.cloud, size=size)
+
+    if icon_key == "snow_showers":
+        return ft.Icon(ft.Icons.CLOUDY_SNOWING, color=palette.cloud, size=size)
 
     if icon_key == "thunder":
-        return ft.Icon(ft.Icons.THUNDERSTORM_ROUNDED, color=palette.sun, size=size)
+        return _svg("thunderstorm")
 
+    # fallback
     return ft.Icon(ft.Icons.CLOUD_ROUNDED, color=palette.cloud, size=size)
 
 
