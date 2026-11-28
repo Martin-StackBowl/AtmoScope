@@ -60,7 +60,7 @@ def build_home_view(
                                 color=palette.text_primary,
                             ),
                             ft.Text(
-                                "Weather at a glance",
+                                "A closer look at the sky",
                                 size=12,
                                 color=palette.text_secondary,
                             ),

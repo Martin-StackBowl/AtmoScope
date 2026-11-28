@@ -264,6 +264,7 @@ def main(page: ft.Page) -> None:
     """Configure window/page properties and launch AtmoScope."""
     page.title = "AtmoScope"
     page.padding = 0
+    page.window.icon = "icon.png"
     page.window.width = 412
     page.window.height = 860
     page.window.min_width = 360
@@ -272,4 +273,4 @@ def main(page: ft.Page) -> None:
 
 
 if __name__ == "__main__":
-    ft.run(main)
+    ft.run(main, assets_dir="assets")

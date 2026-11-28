@@ -113,14 +113,12 @@ def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.C
 
 
 def app_logo(palette: ThemePalette, size: float = 44) -> ft.Control:
-    """Circular AtmoScope brand badge."""
-    return ft.Container(
+    """AtmoScope brand icon — rendered directly (transparent PNG, no clipping needed)."""
+    return ft.Image(
+        src="icon.png",
         width=size,
         height=size,
-        border_radius=size / 2,
-        bgcolor=palette.hero_card_top,
-        alignment=ft.Alignment.CENTER,
-        content=weather_icon("partly_cloudy", palette, size=size * 0.62),
+        fit=ft.BoxFit.CONTAIN,
     )
 
 
