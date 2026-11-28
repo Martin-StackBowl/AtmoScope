@@ -50,21 +50,11 @@ def build_home_view(
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     app_logo(palette, size=44),
-                    ft.Column(
-                        spacing=1,
-                        controls=[
-                            ft.Text(
-                                "AtmoScope",
-                                size=20,
-                                weight=ft.FontWeight.BOLD,
-                                color=palette.text_primary,
-                            ),
-                            ft.Text(
-                                "A closer look at the sky",
-                                size=12,
-                                color=palette.text_secondary,
-                            ),
-                        ],
+                    ft.Text(
+                        "AtmoScope",
+                        size=20,
+                        weight=ft.FontWeight.BOLD,
+                        color=palette.text_primary,
                     ),
                 ],
             ),

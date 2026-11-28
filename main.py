@@ -16,7 +16,7 @@ from services.weather_api import (
 )
 from ui.forecast_view import build_forecast_view
 from ui.home_view import build_home_view
-from ui.settings_dialog import build_settings_dialog
+from ui.settings_view import build_settings_view
 from ui.theme import ThemePalette, resolve_palette
 
 
@@ -26,7 +26,7 @@ class AtmoScopeApp:
     def __init__(self, page: ft.Page) -> None:
         self.page = page
         self.settings, self.weather = load_state()
-        self.route: str = "home"  # "home" | "forecast"
+        self.route: str = "home"  # "home" | "forecast" | "settings"
         self.forecast_tab: str = "hourly"  # "hourly" | "daily"
         self.is_loading: bool = self.weather is None
         self.error_message: Optional[str] = None
@@ -89,6 +89,14 @@ class AtmoScopeApp:
                 on_back=self._go_home,
                 on_refresh=self._on_manual_refresh,
             )
+        elif self.route == "settings":
+            view_control = build_settings_view(
+                palette=palette,
+                settings=self.settings,
+                on_change_appearance=self._change_appearance,
+                on_change_unit=self._change_unit,
+                on_back=self._go_home,
+            )
         else:
             view_control = build_home_view(
                 palette=palette,
@@ -102,7 +110,7 @@ class AtmoScopeApp:
                 on_search=self._on_search,
                 on_select_location=self._on_select_location,
                 on_open_forecast=self._go_forecast,
-                on_open_settings=self._open_settings,
+                on_open_settings=self._go_settings,
                 on_refresh=self._on_manual_refresh,
                 on_retry=self._on_retry,
             )
@@ -231,40 +239,27 @@ class AtmoScopeApp:
         self.forecast_tab = tab
         self.render()
 
-    def _open_settings(self) -> None:
-        dialog = build_settings_dialog(
-            palette=self._palette(),
-            settings=self.settings,
-            on_change_appearance=self._change_appearance,
-            on_change_unit=self._change_unit,
-            on_close=self._close_settings,
-        )
-        self.page.show_dialog(dialog)
-
-    def _close_settings(self) -> None:
-        self.page.pop_dialog()
+    def _go_settings(self) -> None:
+        self.route = "settings"
+        self.render()
 
     def _change_appearance(self, appearance: str) -> None:
         self.settings.appearance = appearance
         save_state(self.settings, self.weather)
         self._apply_page_theme()
-        self.page.pop_dialog()
         self.render()
-        self._open_settings()
 
     def _change_unit(self, unit: str) -> None:
         self.settings.unit = unit
         save_state(self.settings, self.weather)
-        self.page.pop_dialog()
         self.render()
-        self._open_settings()
 
 
 def main(page: ft.Page) -> None:
     """Configure window/page properties and launch AtmoScope."""
     page.title = "AtmoScope"
     page.padding = 0
-    page.window.icon = "icon.png"
+    page.window.icon = "icon.ico"
     page.window.width = 412
     page.window.height = 860
     page.window.min_width = 360
