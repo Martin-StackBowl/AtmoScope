@@ -32,29 +32,29 @@ WMO_CODES: dict[int, tuple[str, str]] = {
     2: ("Partly cloudy", "partly_cloudy"),
     3: ("Cloudy", "cloudy"),
     45: ("Foggy", "fog"),
-    48: ("Depositing rime fog", "fog"),
+    48: ("Rime fog", "fog"),
     51: ("Light drizzle", "rain"),
     53: ("Drizzle", "rain"),
-    55: ("Dense drizzle", "rain"),
-    56: ("Freezing drizzle", "rain"),
-    57: ("Dense freezing drizzle", "rain"),
+    55: ("Heavy drizzle", "rain"),
+    56: ("Light freezing drizzle", "rain"),
+    57: ("Freezing drizzle", "rain"),
     61: ("Light rain", "rain"),
     63: ("Rain", "rain"),
     65: ("Heavy rain", "rain"),
-    66: ("Freezing rain", "rain"),
-    67: ("Heavy freezing rain", "rain"),
+    66: ("Light freezing rain", "rain"),
+    67: ("Freezing rain", "rain"),
     71: ("Light snow", "snow"),
     73: ("Snow", "snow"),
     75: ("Heavy snow", "snow"),
     77: ("Snow grains", "snow"),
-    80: ("Rain showers", "rain"),
-    81: ("Moderate showers", "rain"),
-    82: ("Violent showers", "rain"),
-    85: ("Snow showers", "snow"),
-    86: ("Heavy snow showers", "snow"),
+    80: ("Light showers", "rain"),
+    81: ("Showers", "rain"),
+    82: ("Heavy showers", "rain"),
+    85: ("Light snow showers", "snow"),
+    86: ("Snow showers", "snow"),
     95: ("Thunderstorm", "thunder"),
-    96: ("Thunderstorm with hail", "thunder"),
-    99: ("Severe thunderstorm", "thunder"),
+    96: ("Light thunderstorm with hail", "thunder"),
+    99: ("Thunderstorm with hail", "thunder"),
 }
 
 
@@ -62,7 +62,12 @@ def wmo_to_info(code: int, is_day: bool = True) -> tuple[str, str]:
     """Map WMO weather code to (condition_label, icon_key)."""
     condition, icon = WMO_CODES.get(code, ("Cloudy", "cloudy"))
     if icon == "clear":
-        icon = "clear_day" if is_day else "clear_night"
+        if is_day:
+            condition = "Sunny" if code == 0 else "Mainly sunny"
+            icon = "clear_day"
+        else:
+            condition = "Clear" if code == 0 else "Mainly clear"
+            icon = "clear_night"
     elif icon == "partly_cloudy" and not is_day:
         icon = "partly_cloudy_night"
     return condition, icon

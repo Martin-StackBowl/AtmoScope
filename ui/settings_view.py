@@ -191,7 +191,7 @@ def build_settings_view(
     scroll_list = ft.ListView(
         expand=True,
         spacing=16,
-        padding=ft.Padding.symmetric(horizontal=20, vertical=16),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=16),
         controls=[
             top_bar,
             ft.Column(

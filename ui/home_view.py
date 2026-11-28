@@ -310,15 +310,23 @@ def build_home_view(
                                         size=24,
                                         weight=ft.FontWeight.BOLD,
                                         color=palette.text_primary,
+                                        max_lines=1,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
                                     ft.Text(
                                         location_sub,
                                         size=12,
                                         color=palette.text_secondary,
+                                        max_lines=1,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
                                 ],
                             ),
-                            weather_icon(cur.icon_key, palette, size=56),
+                            ft.Container(
+                                width=56,
+                                height=56,
+                                content=weather_icon(cur.icon_key, palette, size=56),
+                            ),
                         ],
                     ),
                     ft.Row(
@@ -345,72 +353,13 @@ def build_home_view(
                                         size=18,
                                         weight=ft.FontWeight.BOLD,
                                         color=palette.text_primary,
+                                        max_lines=1,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
                                     ft.Text(
                                         f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
                                         size=13,
                                         color=palette.text_secondary,
-                                    ),
-                                ],
-                            ),
-                        ],
-                    ),
-                    ft.Divider(height=1, color=palette.divider),
-                    ft.Row(
-                        controls=[
-                            ft.Row(
-                                expand=True,
-                                spacing=10,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    ft.Icon(
-                                        ft.Icons.WATER_DROP_OUTLINED,
-                                        color=palette.accent,
-                                        size=20,
-                                    ),
-                                    ft.Column(
-                                        spacing=0,
-                                        controls=[
-                                            ft.Text(
-                                                "Humidity",
-                                                size=11,
-                                                color=palette.text_secondary,
-                                            ),
-                                            ft.Text(
-                                                f"{cur.humidity}%",
-                                                size=15,
-                                                weight=ft.FontWeight.BOLD,
-                                                color=palette.text_primary,
-                                            ),
-                                        ],
-                                    ),
-                                ],
-                            ),
-                            ft.Row(
-                                expand=True,
-                                spacing=10,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    ft.Icon(
-                                        ft.Icons.AIR_ROUNDED,
-                                        color=palette.accent,
-                                        size=20,
-                                    ),
-                                    ft.Column(
-                                        spacing=0,
-                                        controls=[
-                                            ft.Text(
-                                                "Wind",
-                                                size=11,
-                                                color=palette.text_secondary,
-                                            ),
-                                            ft.Text(
-                                                f"{round(cur.wind_speed_kmh)} km/h",
-                                                size=15,
-                                                weight=ft.FontWeight.BOLD,
-                                                color=palette.text_primary,
-                                            ),
-                                        ],
                                     ),
                                 ],
                             ),
@@ -458,7 +407,7 @@ def build_home_view(
         )
 
         hourly_cards: list[ft.Control] = []
-        for item in weather.hourly[:4]:
+        for item in weather.hourly[1:5]:
             hourly_cards.append(
                 ft.Container(
                     expand=True,
@@ -555,16 +504,16 @@ def build_home_view(
                     spacing=10,
                     controls=[
                         _detail_card(
-                            ft.Icons.WB_TWILIGHT_ROUNDED,
-                            palette.sun,
-                            "Sunrise / Sunset",
-                            f"{cur.sunrise} · {cur.sunset}",
+                            ft.Icons.WATER_DROP_OUTLINED,
+                            palette.accent,
+                            "Humidity",
+                            f"{cur.humidity}%",
                         ),
                         _detail_card(
-                            ft.Icons.VISIBILITY_OUTLINED,
-                            palette.cloud,
-                            "Visibility",
-                            f"{cur.visibility_km:g} km",
+                            ft.Icons.AIR_ROUNDED,
+                            palette.accent,
+                            "Wind",
+                            f"{round(cur.wind_speed_kmh)} km/h",
                         ),
                     ],
                 ),
@@ -592,7 +541,7 @@ def build_home_view(
     scroll_list = ft.ListView(
         expand=True,
         spacing=16,
-        padding=ft.Padding.symmetric(horizontal=20, vertical=16),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=16),
         controls=body_controls,
     )
 
