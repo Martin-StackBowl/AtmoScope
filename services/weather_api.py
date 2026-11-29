@@ -127,12 +127,12 @@ async def detect_location_by_ip() -> Location:
 async def search_locations(query: str, count: int = 6) -> list[Location]:
     """Search cities worldwide using the Open-Meteo Geocoding API."""
     cleaned = query.strip()
-    if not cleaned:
+    if not cleaned or count <= 0:
         return []
 
     params = {
         "name": cleaned,
-        "count": count,
+        "count": min(count * 2, 100),
         "language": "en",
         "format": "json",
     }
@@ -148,16 +148,24 @@ async def search_locations(query: str, count: int = 6) -> list[Location]:
 
     results = data.get("results") or []
     locations: list[Location] = []
+    seen_coordinates: set[tuple[float, float]] = set()
     for item in results:
+        coordinates = (float(item["latitude"]), float(item["longitude"]))
+        if coordinates in seen_coordinates:
+            continue
+        seen_coordinates.add(coordinates)
         locations.append(
             Location(
                 name=str(item["name"]),
-                country=str(item.get("country") or item.get("admin1") or ""),
-                latitude=float(item["latitude"]),
-                longitude=float(item["longitude"]),
+                country=str(item.get("country") or ""),
+                latitude=coordinates[0],
+                longitude=coordinates[1],
+                region=str(item.get("admin1") or ""),
                 timezone=str(item.get("timezone") or "auto"),
             )
         )
+        if len(locations) >= count:
+            break
     return locations
 
 

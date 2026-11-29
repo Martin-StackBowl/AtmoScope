@@ -15,6 +15,7 @@ class Location:
     latitude: float
     longitude: float
     timezone: str = "auto"
+    region: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -27,6 +28,7 @@ class Location:
             latitude=float(data["latitude"]),
             longitude=float(data["longitude"]),
             timezone=str(data.get("timezone", "auto")),
+            region=str(data.get("region", "")),
         )
 
 

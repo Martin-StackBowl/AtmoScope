@@ -7,7 +7,7 @@ from typing import Awaitable, Callable, Optional
 
 import flet as ft
 
-from models import AppSettings, Location, WeatherData
+from models import AppSettings, WeatherData
 from services.storage import format_temp
 from ui.theme import ThemePalette
 from ui.widgets import app_logo, weather_icon
@@ -29,11 +29,7 @@ def build_home_view(
     weather: Optional[WeatherData],
     is_loading: bool,
     error_message: Optional[str],
-    search_results: list[Location],
-    search_query: str,
-    on_search_change: Callable[[str], None],
-    on_search: Callable[[str], None],
-    on_select_location: Callable[[Location], None],
+    search_bar: ft.SearchBar,
     on_open_forecast: Callable[[], None],
     on_open_settings: Callable[[], None],
     on_refresh: Callable[[], Awaitable[None]],
@@ -92,108 +88,7 @@ def build_home_view(
         ],
     )
 
-    search_bar = ft.Container(
-        height=50,
-        padding=ft.Padding.only(left=16, right=8),
-        border_radius=25,
-        bgcolor=palette.card_bg,
-        border=ft.Border.all(1, palette.card_border),
-        shadow=ft.BoxShadow(
-            spread_radius=0,
-            blur_radius=12,
-            color="#120B3553" if not palette.is_dark else "#30000000",
-            offset=ft.Offset(0, 4),
-        ),
-        content=ft.Row(
-            spacing=8,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Icon(
-                    ft.Icons.LOCATION_ON_OUTLINED,
-                    color=palette.accent,
-                    size=20,
-                ),
-                ft.TextField(
-                    value=search_query,
-                    hint_text="Search city (e.g. Cape Town, Tokyo)",
-                    hint_style=ft.TextStyle(color=palette.text_secondary, size=14),
-                    text_style=ft.TextStyle(color=palette.text_primary, size=14),
-                    border=ft.InputBorder.NONE,
-                    expand=True,
-                    dense=True,
-                    on_change=lambda e: on_search_change(e.control.value or ""),
-                    on_submit=lambda e: on_search(e.control.value or ""),
-                ),
-                ft.IconButton(
-                    icon=ft.Icons.SEARCH_ROUNDED,
-                    icon_color=palette.text_primary,
-                    icon_size=20,
-                    tooltip="Search city",
-                    on_click=lambda _: on_search(search_query),
-                ),
-            ],
-        ),
-    )
-
     body_controls: list[ft.Control] = [header, greeting, search_bar]
-
-    if search_results:
-        result_rows: list[ft.Control] = []
-        for idx, loc in enumerate(search_results):
-            subtitle = loc.country if loc.country else f"{loc.latitude:.2f}, {loc.longitude:.2f}"
-            result_rows.append(
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=16, vertical=10),
-                    on_click=lambda _, item=loc: on_select_location(item),
-                    content=ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        controls=[
-                            ft.Row(
-                                spacing=10,
-                                controls=[
-                                    ft.Icon(
-                                        ft.Icons.LOCATION_ON_OUTLINED,
-                                        color=palette.accent,
-                                        size=18,
-                                    ),
-                                    ft.Column(
-                                        spacing=1,
-                                        controls=[
-                                            ft.Text(
-                                                loc.name,
-                                                size=14,
-                                                weight=ft.FontWeight.W_600,
-                                                color=palette.text_primary,
-                                            ),
-                                            ft.Text(
-                                                subtitle,
-                                                size=12,
-                                                color=palette.text_secondary,
-                                            ),
-                                        ],
-                                    ),
-                                ],
-                            ),
-                            ft.Icon(
-                                ft.Icons.CHEVRON_RIGHT_ROUNDED,
-                                color=palette.text_secondary,
-                                size=18,
-                            ),
-                        ],
-                    ),
-                )
-            )
-            if idx < len(search_results) - 1:
-                result_rows.append(ft.Divider(height=1, color=palette.divider))
-
-        body_controls.append(
-            ft.Container(
-                border_radius=18,
-                bgcolor=palette.card_bg,
-                border=ft.Border.all(1, palette.card_border),
-                content=ft.Column(spacing=0, controls=result_rows),
-            )
-        )
 
     if weather is None:
         if is_loading:

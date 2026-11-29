@@ -29,24 +29,11 @@ def build_forecast_view(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.Row(
-                spacing=6,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    ft.IconButton(
-                        icon=ft.Icons.ARROW_BACK_IOS_NEW_ROUNDED,
-                        icon_color=palette.text_primary,
-                        icon_size=18,
-                        tooltip="Back to Home",
-                        on_click=lambda _: on_back(),
-                    ),
-                    ft.Text(
-                        "Back",
-                        size=18,
-                        weight=ft.FontWeight.BOLD,
-                        color=palette.text_primary,
-                    ),
-                ],
+            ft.IconButton(
+                icon=ft.Icons.ARROW_BACK_ROUNDED,
+                icon_color=palette.text_primary,
+                tooltip="Back to Home",
+                on_click=lambda _: on_back(),
             ),
             ft.Row(
                 spacing=4,

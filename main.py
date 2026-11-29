@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Optional
 
 import flet as ft
@@ -30,14 +31,9 @@ class AtmoScopeApp:
         self.forecast_tab: str = "hourly"  # "hourly" | "daily"
         self.is_loading: bool = self.weather is None
         self.error_message: Optional[str] = None
-        self.search_results: list[Location] = []
-        self.search_query: str = ""
-
-        if self.weather is not None:
-            loc = self.weather.location
-            self.search_query = (
-                f"{loc.name}, {loc.country}" if loc.country else loc.name
-            )
+        self._search_bar: Optional[ft.SearchBar] = None
+        self._search_request = 0
+        self._weather_request = 0
 
         self._root_container = ft.Container(expand=True)
         self._apply_page_theme()
@@ -98,17 +94,15 @@ class AtmoScopeApp:
                 on_back=self._go_home,
             )
         else:
+            if self._search_bar is None:
+                self._search_bar = self._build_search_bar(palette)
             view_control = build_home_view(
                 palette=palette,
                 settings=self.settings,
                 weather=self.weather,
                 is_loading=self.is_loading,
                 error_message=self.error_message,
-                search_results=self.search_results,
-                search_query=self.search_query,
-                on_search_change=self._on_search_change,
-                on_search=self._on_search,
-                on_select_location=self._on_select_location,
+                search_bar=self._search_bar,
                 on_open_forecast=self._go_forecast,
                 on_open_settings=self._go_settings,
                 on_refresh=self._on_manual_refresh,
@@ -123,8 +117,63 @@ class AtmoScopeApp:
         self._root_container.content = view_control
         self.page.update()
 
+    def _build_search_bar(self, palette: ThemePalette) -> ft.SearchBar:
+        hint = "Search city (e.g. Cape Town, Tokyo)"
+
+        async def open_search(_: ft.ControlEvent) -> None:
+            await bar.open_view()
+
+        async def back(_: ft.ControlEvent) -> None:
+            await self._close_search(bar)
+
+        bar = ft.SearchBar(
+            full_screen=True,
+            bar_hint_text=hint,
+            view_hint_text="Search city",
+            bar_bgcolor=palette.card_bg,
+            bar_border_side=ft.BorderSide(1, palette.card_border),
+            bar_shape=ft.StadiumBorder(),
+            bar_elevation=2,
+            bar_shadow_color="#30000000" if palette.is_dark else "#120B3553",
+            bar_padding=ft.Padding.symmetric(horizontal=16),
+            bar_size_constraints=ft.BoxConstraints(min_height=50, max_height=50),
+            bar_text_style=ft.TextStyle(size=14, color=palette.text_primary),
+            bar_hint_text_style=ft.TextStyle(size=14, color=palette.text_secondary),
+            bar_leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=palette.accent, size=20),
+            bar_trailing=[
+                ft.IconButton(
+                    icon=ft.Icons.SEARCH_ROUNDED,
+                    icon_color=palette.text_primary,
+                    icon_size=20,
+                    tooltip="Search city",
+                    on_click=open_search,
+                ),
+            ],
+            view_bgcolor=palette.bg_top,
+            view_header_text_style=ft.TextStyle(color=palette.text_primary),
+            view_hint_text_style=ft.TextStyle(color=palette.text_secondary),
+            view_leading=ft.IconButton(
+                icon=ft.Icons.ARROW_BACK_ROUNDED,
+                icon_color=palette.text_primary,
+                tooltip="Back",
+                on_click=back,
+            ),
+            on_change=lambda e: self._queue_search(e.control, delay=0.3),
+            on_submit=lambda e: self._queue_search(e.control),
+            on_tap=open_search,
+        )
+        return bar
+
+    async def _close_search(self, bar: ft.SearchBar) -> None:
+        self._search_request += 1
+        await bar.close_view("")
+        bar.value = ""
+        bar.controls = []
+        bar.update()
+
     async def _initial_sync(self) -> None:
         """Launch sync: keep cached JSON if offline; update silently if online."""
+        request = self._weather_request
         try:
             if self.weather is None:
                 location = await detect_location_by_ip()
@@ -132,16 +181,15 @@ class AtmoScopeApp:
                 location = self.weather.location
 
             fresh = await fetch_weather(location)
+            if request != self._weather_request:
+                return
             self.weather = fresh
             self.error_message = None
             self.is_loading = False
-            self.search_query = (
-                f"{fresh.location.name}, {fresh.location.country}"
-                if fresh.location.country
-                else fresh.location.name
-            )
             save_state(self.settings, self.weather)
         except NetworkError as exc:
+            if request != self._weather_request:
+                return
             self.is_loading = False
             # Only show full-screen error on first run (no cached JSON yet)
             if self.weather is None:
@@ -150,6 +198,7 @@ class AtmoScopeApp:
 
     async def _on_manual_refresh(self) -> None:
         """Pull-to-refresh handler shared by both Home and Forecast."""
+        request = self._weather_request
         try:
             if self.weather is None:
                 location = await detect_location_by_ip()
@@ -157,12 +206,15 @@ class AtmoScopeApp:
                 location = self.weather.location
 
             fresh = await fetch_weather(location)
+            if request != self._weather_request:
+                return
             self.weather = fresh
             self.error_message = None
-            self.search_results = []
             save_state(self.settings, self.weather)
             self.render()
         except NetworkError as exc:
+            if request != self._weather_request:
+                return
             if self.weather is None:
                 self.error_message = str(exc)
                 self.render()
@@ -175,49 +227,77 @@ class AtmoScopeApp:
         self.render()
         self.page.run_task(self._initial_sync)
 
-    def _on_search_change(self, query: str) -> None:
-        self.search_query = query
+    def _queue_search(self, bar: ft.SearchBar, delay: float = 0) -> None:
+        self._search_request += 1
+        query = (bar.value or "").strip()
+        bar.controls = []
+        bar.update()
+        if len(query) >= 2:
+            self.page.run_task(self._search_task, bar, query, self._search_request, delay)
 
-    def _on_search(self, query: str) -> None:
-        self.search_query = query
-        self.page.run_task(self._search_task, query)
-
-    async def _search_task(self, query: str) -> None:
-        cleaned = query.strip()
-        if not cleaned:
-            self.search_results = []
-            self.render()
+    async def _search_task(
+        self, bar: ft.SearchBar, query: str, request: int, delay: float
+    ) -> None:
+        if delay:
+            await asyncio.sleep(delay)
+        if request != self._search_request or bar is not self._search_bar:
             return
         try:
-            results = await search_locations(cleaned)
-            if not results:
-                self._show_error_banner(f"No cities found matching '{cleaned}'.")
-            self.search_results = results
-            self.render()
+            results = await search_locations(query)
+            message = f"No cities found matching '{query}'."
         except NetworkError as exc:
-            self._show_error_banner(str(exc))
+            results = []
+            message = str(exc)
+        if request != self._search_request or bar is not self._search_bar:
+            return
 
-    def _on_select_location(self, location: Location) -> None:
-        self.search_results = []
-        self.search_query = (
-            f"{location.name}, {location.country}"
-            if location.country
-            else location.name
-        )
-        self.page.run_task(self._load_location_task, location)
+        palette = self._palette()
 
-    async def _load_location_task(self, location: Location) -> None:
+        async def select(_: ft.ControlEvent, location: Location) -> None:
+            if request != self._search_request or bar is not self._search_bar:
+                return
+            self._weather_request += 1
+            weather_request = self._weather_request
+            await self._close_search(bar)
+            await self._load_location_task(location, weather_request)
+
+        def bind_selection(location: Location):
+            async def on_click(event: ft.ControlEvent) -> None:
+                await select(event, location)
+
+            return on_click
+
+        bar.controls = [
+            ft.ListTile(
+                leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=palette.accent),
+                title=ft.Text(location.name, color=palette.text_primary),
+                subtitle=ft.Text(
+                    ", ".join(filter(None, (location.region, location.country)))
+                    or f"{location.latitude:.2f}, {location.longitude:.2f}",
+                    color=palette.text_secondary,
+                ),
+                on_click=bind_selection(location),
+            )
+            for location in results
+        ] or [ft.ListTile(title=ft.Text(message, color=palette.text_secondary))]
+        bar.update()
+
+    async def _load_location_task(self, location: Location, request: int) -> None:
         if self.weather is None:
             self.is_loading = True
             self.render()
         try:
             fresh = await fetch_weather(location)
+            if request != self._weather_request:
+                return
             self.weather = fresh
             self.error_message = None
             self.is_loading = False
             save_state(self.settings, self.weather)
             self.render()
         except NetworkError as exc:
+            if request != self._weather_request:
+                return
             self.is_loading = False
             if self.weather is None:
                 self.error_message = str(exc)
@@ -229,6 +309,8 @@ class AtmoScopeApp:
         if self.weather is None:
             return
         self.route = "forecast"
+        self._search_request += 1
+        self._search_bar = None
         self.render()
 
     def _go_home(self) -> None:
@@ -241,6 +323,8 @@ class AtmoScopeApp:
 
     def _go_settings(self) -> None:
         self.route = "settings"
+        self._search_request += 1
+        self._search_bar = None
         self.render()
 
     def _change_appearance(self, appearance: str) -> None:
