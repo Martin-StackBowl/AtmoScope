@@ -126,6 +126,16 @@ class AtmoScopeApp:
         async def back(_: ft.ControlEvent) -> None:
             await self._close_search(bar)
 
+        async def clear(_: ft.ControlEvent) -> None:
+            bar.value = ""
+            self._queue_search(bar)
+
+        async def search_change(event: ft.ControlEvent) -> None:
+            self._queue_search(event.control, delay=0.3)
+
+        async def search_submit(event: ft.ControlEvent) -> None:
+            self._queue_search(event.control)
+
         bar = ft.SearchBar(
             full_screen=True,
             bar_hint_text=hint,
@@ -150,16 +160,29 @@ class AtmoScopeApp:
                 ),
             ],
             view_bgcolor=palette.bg_top,
-            view_header_text_style=ft.TextStyle(color=palette.text_primary),
-            view_hint_text_style=ft.TextStyle(color=palette.text_secondary),
+            divider_color=palette.divider,
+            view_header_height=60,
+            view_bar_padding=ft.Padding.symmetric(horizontal=12),
+            view_header_text_style=ft.TextStyle(size=16, color=palette.text_primary),
+            view_hint_text_style=ft.TextStyle(size=16, color=palette.text_secondary),
             view_leading=ft.IconButton(
                 icon=ft.Icons.ARROW_BACK_ROUNDED,
                 icon_color=palette.text_primary,
                 tooltip="Back",
                 on_click=back,
             ),
-            on_change=lambda e: self._queue_search(e.control, delay=0.3),
-            on_submit=lambda e: self._queue_search(e.control),
+            view_trailing=[
+                ft.IconButton(
+                    icon=ft.Icons.CLOSE_ROUNDED,
+                    icon_color=palette.text_primary,
+                    tooltip="Clear search",
+                    opacity=0,
+                    disabled=True,
+                    on_click=clear,
+                ),
+            ],
+            on_change=search_change,
+            on_submit=search_submit,
             on_tap=open_search,
         )
         return bar
@@ -168,8 +191,7 @@ class AtmoScopeApp:
         self._search_request += 1
         await bar.close_view("")
         bar.value = ""
-        bar.controls = []
-        bar.update()
+        self._queue_search(bar)
 
     async def _initial_sync(self) -> None:
         """Launch sync: keep cached JSON if offline; update silently if online."""
@@ -230,6 +252,11 @@ class AtmoScopeApp:
     def _queue_search(self, bar: ft.SearchBar, delay: float = 0) -> None:
         self._search_request += 1
         query = (bar.value or "").strip()
+        if bar.view_trailing:
+            # Keep the trailing control mounted when the search view opens.
+            clear_button = bar.view_trailing[0]
+            clear_button.opacity = 1 if bar.value else 0
+            clear_button.disabled = not bar.value
         bar.controls = []
         bar.update()
         if len(query) >= 2:
@@ -242,16 +269,47 @@ class AtmoScopeApp:
             await asyncio.sleep(delay)
         if request != self._search_request or bar is not self._search_bar:
             return
+        palette = self._palette()
+
+        async def show_loading() -> None:
+            await asyncio.sleep(0.2)
+            if request != self._search_request or bar is not self._search_bar:
+                return
+            ring_size = 24
+            media = self.page.media
+            safe_top = media.padding.top
+            bottom_inset = max(media.padding.bottom, media.view_insets.bottom)
+            visible_height = (self.page.height or 640) - safe_top - bottom_inset
+            # Flet lays out suggestions after the header and its 1 px divider.
+            top_padding = max(
+                0, (visible_height - ring_size) / 2 - (bar.view_header_height or 0) - 1
+            )
+            bar.controls = [
+                ft.Container(
+                    alignment=ft.Alignment.CENTER,
+                    padding=ft.Padding.only(top=top_padding),
+                    content=ft.ProgressRing(
+                        width=ring_size,
+                        height=ring_size,
+                        stroke_width=2,
+                        color=palette.accent,
+                        semantics_label="Searching cities",
+                    ),
+                )
+            ]
+            bar.update()
+
+        loading_feedback = asyncio.create_task(show_loading())
         try:
             results = await search_locations(query)
             message = f"No cities found matching '{query}'."
         except NetworkError as exc:
             results = []
             message = str(exc)
+        finally:
+            loading_feedback.cancel()
         if request != self._search_request or bar is not self._search_bar:
             return
-
-        palette = self._palette()
 
         async def select(_: ft.ControlEvent, location: Location) -> None:
             if request != self._search_request or bar is not self._search_bar:
@@ -267,10 +325,14 @@ class AtmoScopeApp:
 
             return on_click
 
-        bar.controls = [
+        rows = [
             ft.ListTile(
                 leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=palette.accent),
-                title=ft.Text(location.name, color=palette.text_primary),
+                title=ft.Text(
+                    location.name,
+                    color=palette.text_primary,
+                    weight=ft.FontWeight.W_600,
+                ),
                 subtitle=ft.Text(
                     ", ".join(filter(None, (location.region, location.country)))
                     or f"{location.latitude:.2f}, {location.longitude:.2f}",
@@ -279,7 +341,30 @@ class AtmoScopeApp:
                 on_click=bind_selection(location),
             )
             for location in results
-        ] or [ft.ListTile(title=ft.Text(message, color=palette.text_secondary))]
+        ]
+        if rows:
+            card_contents: list[ft.Control] = []
+            for row in rows:
+                if card_contents:
+                    card_contents.append(
+                        ft.Container(
+                            padding=ft.Padding.symmetric(horizontal=16),
+                            content=ft.Divider(height=1, color=palette.divider),
+                        )
+                    )
+                card_contents.append(row)
+            content = ft.Container(
+                bgcolor=palette.card_bg,
+                border=ft.Border.all(1, palette.card_border),
+                border_radius=24,
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                content=ft.Column(spacing=0, controls=card_contents),
+            )
+        else:
+            content = ft.Text(message, color=palette.text_secondary)
+        bar.controls = [
+            ft.Container(padding=ft.Padding.all(16), content=content)
+        ]
         bar.update()
 
     async def _load_location_task(self, location: Location, request: int) -> None:
