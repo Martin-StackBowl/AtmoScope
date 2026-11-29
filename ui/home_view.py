@@ -331,37 +331,46 @@ def build_home_view(
                     ),
                     ft.Row(
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=18,
+                        spacing=0,
                         controls=[
-                            ft.Text(
-                                format_temp(cur.temperature_c, unit),
-                                size=62,
-                                weight=ft.FontWeight.BOLD,
-                                color=palette.text_primary,
+                            ft.Container(
+                                expand=True,
+                                alignment=ft.Alignment.CENTER_LEFT,
+                                padding=ft.Padding.only(right=18),
+                                content=ft.Text(
+                                    format_temp(cur.temperature_c, unit),
+                                    size=62,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=palette.text_primary,
+                                ),
                             ),
                             ft.Container(
                                 width=1,
                                 height=44,
                                 bgcolor=palette.divider,
                             ),
-                            ft.Column(
-                                spacing=2,
+                            ft.Container(
                                 expand=True,
-                                controls=[
-                                    ft.Text(
-                                        cur.condition,
-                                        size=18,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=palette.text_primary,
-                                        max_lines=1,
-                                        overflow=ft.TextOverflow.ELLIPSIS,
-                                    ),
-                                    ft.Text(
-                                        f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
-                                        size=13,
-                                        color=palette.text_secondary,
-                                    ),
-                                ],
+                                padding=ft.Padding.only(left=18),
+                                content=ft.Column(
+                                    spacing=2,
+                                    tight=True,
+                                    controls=[
+                                        ft.Text(
+                                            cur.condition,
+                                            size=18,
+                                            weight=ft.FontWeight.BOLD,
+                                            color=palette.text_primary,
+                                            max_lines=1,
+                                            overflow=ft.TextOverflow.ELLIPSIS,
+                                        ),
+                                        ft.Text(
+                                            f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
+                                            size=13,
+                                            color=palette.text_secondary,
+                                        ),
+                                    ],
+                                ),
                             ),
                         ],
                     ),

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px">
+  <!-- Cloud (Teal) -->
+  <path fill="#0E7C9B" d="M7.5,16q-2.27,0-3.89-1.61T2,10.5Q2,8.42 3.38,6.88q1.38-1.55 3.4-1.82q0.8-1.43 2.19-2.24T12,2q2.25,0 3.91,1.44t2.01,3.59q1.73,0.15 2.9,1.43Q22,9.73 22,11.5q0,1.88-1.31,3.19T17.5,16H7.5Z"/>
+  <!-- Single Lightning Bolt (Yellow) -->
+  <path fill="#F59E0B" d="M7.5,23l0.9-2.5H6.5L7.75,17h2.5L9.18,19.5h2.07L8.5,23h-1Z"/>
+  <!-- Hailstones (Teal) -->
+  <circle cx="14" cy="18" r="1.3" fill="#0E7C9B"/>
+  <circle cx="18.5" cy="18" r="1.3" fill="#0E7C9B"/>
+  <circle cx="16.25" cy="21.5" r="1.3" fill="#0E7C9B"/>
+</svg>

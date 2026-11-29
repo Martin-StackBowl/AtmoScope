@@ -49,6 +49,27 @@ def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.C
     if icon_key == "rain_heavy":
         return _svg("rainy_heavy")
 
+    if icon_key == "freezing_rain_light":
+        return _svg("freezing_rain_light")
+
+    if icon_key == "freezing_rain":
+        return _svg("freezing_rain")
+
+    if icon_key == "drizzle_light":
+        return _svg("drizzle_light")
+
+    if icon_key == "drizzle":
+        return _svg("drizzle")
+
+    if icon_key == "drizzle_heavy":
+        return _svg("drizzle_heavy")
+
+    if icon_key == "freezing_drizzle_light":
+        return _svg("freezing_drizzle_light")
+
+    if icon_key == "freezing_drizzle":
+        return _svg("freezing_drizzle")
+
     if icon_key == "snow":
         return ft.Icon(ft.Icons.SNOWING, color=palette.cloud, size=size)
 
@@ -57,6 +78,12 @@ def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.C
 
     if icon_key == "thunder":
         return _svg("thunderstorm")
+
+    if icon_key == "thunder_hail_light":
+        return _svg("thunderstorm_hail_light")
+
+    if icon_key == "thunder_hail":
+        return _svg("thunderstorm_hail")
 
     # fallback
     return ft.Icon(ft.Icons.CLOUD_ROUNDED, color=palette.cloud, size=size)
