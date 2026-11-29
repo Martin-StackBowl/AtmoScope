@@ -29,27 +29,15 @@ def build_forecast_view(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.Row(
-                spacing=6,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    ft.IconButton(
-                        icon=ft.Icons.ARROW_BACK_IOS_NEW_ROUNDED,
-                        icon_color=palette.text_primary,
-                        icon_size=18,
-                        tooltip="Back to Home",
-                        on_click=lambda _: on_back(),
-                    ),
-                    ft.Text(
-                        "Weather forecast",
-                        size=18,
-                        weight=ft.FontWeight.BOLD,
-                        color=palette.text_primary,
-                    ),
-                ],
+            ft.IconButton(
+                icon=ft.Icons.ARROW_BACK_ROUNDED,
+                icon_color=palette.text_primary,
+                tooltip="Back to Home",
+                on_click=lambda _: on_back(),
             ),
             ft.Row(
                 spacing=4,
+                alignment=ft.MainAxisAlignment.END,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Icon(
@@ -62,8 +50,11 @@ def build_forecast_view(
                         size=13,
                         weight=ft.FontWeight.W_600,
                         color=palette.accent,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
                     ),
                 ],
+                expand=True,
             ),
         ],
     )
@@ -100,7 +91,7 @@ def build_forecast_view(
             weight=ft.FontWeight.BOLD,
             color=palette.text_primary,
         )
-        hourly_list = weather.hourly[:12]
+        hourly_list = weather.hourly[1:13]
         for idx, item in enumerate(hourly_list):
             time_display = (
                 f"{item.time_iso.split('T')[-1][:5]} · Now"
@@ -134,7 +125,12 @@ def build_forecast_view(
                                 spacing=16,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
-                                    weather_icon(item.icon_key, palette, size=28),
+                                    ft.Container(
+                                        width=34,
+                                        height=34,
+                                        alignment=ft.Alignment.CENTER,
+                                        content=weather_icon(item.icon_key, palette, size=28),
+                                    ),
                                     ft.Container(
                                         width=46,
                                         alignment=ft.Alignment.CENTER_RIGHT,
@@ -159,23 +155,12 @@ def build_forecast_view(
                     )
                 )
     else:
-        section_header = ft.Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Text(
-                    "7-day forecast",
-                    size=17,
-                    weight=ft.FontWeight.BOLD,
-                    color=palette.text_primary,
-                ),
-                ft.Text(
-                    "High / Low",
-                    size=12,
-                    color=palette.text_secondary,
-                ),
-            ],
-        )
+        section_header = ft.Text(
+                "7-day forecast",
+                size=17,
+                weight=ft.FontWeight.BOLD,
+                color=palette.text_primary,
+            )
         for idx, item in enumerate(weather.daily):
             is_today = idx == 0
             rows.append(
@@ -207,7 +192,12 @@ def build_forecast_view(
                                 spacing=16,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
-                                    weather_icon(item.icon_key, palette, size=28),
+                                    ft.Container(
+                                        width=34,
+                                        height=34,
+                                        alignment=ft.Alignment.CENTER,
+                                        content=weather_icon(item.icon_key, palette, size=28),
+                                    ),
                                     ft.Row(
                                         spacing=8,
                                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -250,7 +240,7 @@ def build_forecast_view(
     scroll_list = ft.ListView(
         expand=True,
         spacing=16,
-        padding=ft.Padding.symmetric(horizontal=20, vertical=16),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=16),
         controls=[
             top_bar,
             heading,

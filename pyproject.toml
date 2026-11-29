@@ -1,0 +1,19 @@
+[project]
+name = "atmoscope"
+version = "1.0.0"
+description = "AtmoScope — Live weather dashboard built with Flet and Open-Meteo"
+requires-python = ">=3.10"
+dependencies = [
+    "flet>=1.0.0",
+    "httpx>=0.27.0",
+]
+
+[tool.flet]
+product = "AtmoScope"
+org = "com.atmoscope"
+
+[tool.flet.icons]
+android = "assets/icon.png"
+ios = "assets/icon.png"
+macos = "assets/icon.png"
+windows = "assets/icon.ico"

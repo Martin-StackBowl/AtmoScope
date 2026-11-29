@@ -32,29 +32,29 @@ WMO_CODES: dict[int, tuple[str, str]] = {
     2: ("Partly cloudy", "partly_cloudy"),
     3: ("Cloudy", "cloudy"),
     45: ("Foggy", "fog"),
-    48: ("Depositing rime fog", "fog"),
-    51: ("Light drizzle", "rain"),
-    53: ("Drizzle", "rain"),
-    55: ("Dense drizzle", "rain"),
-    56: ("Freezing drizzle", "rain"),
-    57: ("Dense freezing drizzle", "rain"),
-    61: ("Light rain", "rain"),
+    48: ("Rime fog", "fog"),
+    51: ("Light drizzle", "drizzle_light"),
+    53: ("Drizzle", "drizzle"),
+    55: ("Heavy drizzle", "drizzle_heavy"),
+    56: ("Light freezing drizzle", "freezing_drizzle_light"),
+    57: ("Freezing drizzle", "freezing_drizzle"),
+    61: ("Light rain", "rain_light"),
     63: ("Rain", "rain"),
-    65: ("Heavy rain", "rain"),
-    66: ("Freezing rain", "rain"),
-    67: ("Heavy freezing rain", "rain"),
+    65: ("Heavy rain", "rain_heavy"),
+    66: ("Light freezing rain", "freezing_rain_light"),
+    67: ("Freezing rain", "freezing_rain"),
     71: ("Light snow", "snow"),
     73: ("Snow", "snow"),
     75: ("Heavy snow", "snow"),
     77: ("Snow grains", "snow"),
-    80: ("Rain showers", "rain"),
-    81: ("Moderate showers", "rain"),
-    82: ("Violent showers", "rain"),
-    85: ("Snow showers", "snow"),
-    86: ("Heavy snow showers", "snow"),
+    80: ("Light showers", "rain_light"),
+    81: ("Showers", "rain"),
+    82: ("Heavy showers", "rain_heavy"),
+    85: ("Light snow showers", "snow_showers"),
+    86: ("Snow showers", "snow_showers"),
     95: ("Thunderstorm", "thunder"),
-    96: ("Thunderstorm with hail", "thunder"),
-    99: ("Severe thunderstorm", "thunder"),
+    96: ("Light hail thunderstorm", "thunder_hail_light"),
+    99: ("Thunderstorm with hail", "thunder_hail"),
 }
 
 
@@ -62,7 +62,12 @@ def wmo_to_info(code: int, is_day: bool = True) -> tuple[str, str]:
     """Map WMO weather code to (condition_label, icon_key)."""
     condition, icon = WMO_CODES.get(code, ("Cloudy", "cloudy"))
     if icon == "clear":
-        icon = "clear_day" if is_day else "clear_night"
+        if is_day:
+            condition = "Sunny" if code == 0 else "Mainly sunny"
+            icon = "clear_day"
+        else:
+            condition = "Clear" if code == 0 else "Mainly clear"
+            icon = "clear_night"
     elif icon == "partly_cloudy" and not is_day:
         icon = "partly_cloudy_night"
     return condition, icon
@@ -122,12 +127,12 @@ async def detect_location_by_ip() -> Location:
 async def search_locations(query: str, count: int = 6) -> list[Location]:
     """Search cities worldwide using the Open-Meteo Geocoding API."""
     cleaned = query.strip()
-    if not cleaned:
+    if not cleaned or count <= 0:
         return []
 
     params = {
         "name": cleaned,
-        "count": count,
+        "count": min(count * 2, 100),
         "language": "en",
         "format": "json",
     }
@@ -143,16 +148,24 @@ async def search_locations(query: str, count: int = 6) -> list[Location]:
 
     results = data.get("results") or []
     locations: list[Location] = []
+    seen_coordinates: set[tuple[float, float]] = set()
     for item in results:
+        coordinates = (float(item["latitude"]), float(item["longitude"]))
+        if coordinates in seen_coordinates:
+            continue
+        seen_coordinates.add(coordinates)
         locations.append(
             Location(
                 name=str(item["name"]),
-                country=str(item.get("country") or item.get("admin1") or ""),
-                latitude=float(item["latitude"]),
-                longitude=float(item["longitude"]),
+                country=str(item.get("country") or ""),
+                latitude=coordinates[0],
+                longitude=coordinates[1],
+                region=str(item.get("admin1") or ""),
                 timezone=str(item.get("timezone") or "auto"),
             )
         )
+        if len(locations) >= count:
+            break
     return locations
 
 
@@ -199,12 +212,18 @@ async def fetch_weather(location: Location) -> WeatherData:
     try:
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
             resp = await client.get(FORECAST_URL, params=params)
+            if resp.is_server_error:
+                raise NetworkError(
+                    "The weather service is temporarily unavailable. Try again in a moment."
+                )
             resp.raise_for_status()
             payload = resp.json()
-    except (httpx.HTTPError, ValueError) as exc:
+    except httpx.RequestError as exc:
         raise NetworkError(
             "No network connection. Could not refresh weather data."
         ) from exc
+    except (httpx.HTTPStatusError, ValueError) as exc:
+        raise NetworkError("Could not refresh weather data.") from exc
 
     return _parse_weather_payload(location, payload)
 
