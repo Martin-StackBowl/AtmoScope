@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Optional
+from typing import Literal, Optional
 
 import flet as ft
 
@@ -34,6 +34,7 @@ class AtmoScopeApp:
         self._search_bar: Optional[ft.SearchBar] = None
         self._search_request = 0
         self._weather_request = 0
+        self._manual_refresh_trigger: Literal["button", "gesture"] | None = None
 
         self._root_container = ft.Container(expand=True)
         self._apply_page_theme()
@@ -106,6 +107,8 @@ class AtmoScopeApp:
                 on_open_forecast=self._go_forecast,
                 on_open_settings=self._go_settings,
                 on_refresh=self._on_manual_refresh,
+                on_refresh_button=self._on_refresh_button,
+                is_refreshing_from_button=self._manual_refresh_trigger == "button",
                 on_retry=self._on_retry,
             )
 
@@ -219,9 +222,22 @@ class AtmoScopeApp:
         self.render()
 
     async def _on_manual_refresh(self) -> None:
-        """Pull-to-refresh handler shared by both Home and Forecast."""
+        await self._refresh_weather("gesture")
+
+    async def _on_refresh_button(self) -> None:
+        await self._refresh_weather("button")
+
+    async def _refresh_weather(self, trigger: Literal["button", "gesture"]) -> None:
+        if self._manual_refresh_trigger is not None:
+            return
+
+        self._manual_refresh_trigger = trigger
+        needs_render = trigger == "button"
         request = self._weather_request
         try:
+            if trigger == "button":
+                self.render()
+
             if self.weather is None:
                 location = await detect_location_by_ip()
             else:
@@ -233,15 +249,19 @@ class AtmoScopeApp:
             self.weather = fresh
             self.error_message = None
             save_state(self.settings, self.weather)
-            self.render()
+            needs_render = True
         except NetworkError as exc:
             if request != self._weather_request:
                 return
             if self.weather is None:
                 self.error_message = str(exc)
-                self.render()
+                needs_render = True
             else:
                 self._show_error_banner(str(exc))
+        finally:
+            self._manual_refresh_trigger = None
+            if needs_render:
+                self.render()
 
     def _on_retry(self) -> None:
         self.is_loading = True

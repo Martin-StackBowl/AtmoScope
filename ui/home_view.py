@@ -33,9 +33,38 @@ def build_home_view(
     on_open_forecast: Callable[[], None],
     on_open_settings: Callable[[], None],
     on_refresh: Callable[[], Awaitable[None]],
+    on_refresh_button: Callable[[], Awaitable[None]],
+    is_refreshing_from_button: bool,
     on_retry: Callable[[], None],
 ) -> ft.Control:
     """Build the scrollable, pull-to-refresh Home screen."""
+
+    if is_refreshing_from_button:
+        refresh_button = ft.Container(
+            width=44,
+            height=44,
+            border_radius=22,
+            bgcolor=palette.hero_card_top,
+            alignment=ft.Alignment.CENTER,
+            content=ft.ProgressRing(
+                width=16,
+                height=16,
+                color=palette.text_primary,
+                stroke_width=2,
+                semantics_label="Refreshing weather",
+            ),
+        )
+    else:
+        refresh_button = ft.IconButton(
+            icon=ft.Icons.REFRESH_ROUNDED,
+            icon_color=palette.text_primary,
+            icon_size=24,
+            bgcolor=palette.hero_card_top,
+            width=44,
+            height=44,
+            tooltip="Refresh weather",
+            on_click=on_refresh_button,
+        )
 
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -54,19 +83,25 @@ def build_home_view(
                     ),
                 ],
             ),
-            ft.Container(
-                width=44,
-                height=44,
-                border_radius=22,
-                bgcolor=palette.hero_card_top,
-                alignment=ft.Alignment.CENTER,
-                tooltip="Settings",
-                on_click=lambda _: on_open_settings(),
-                content=ft.Icon(
-                    ft.Icons.SETTINGS_OUTLINED,
-                    color=palette.text_primary,
-                    size=24,
-                ),
+            ft.Row(
+                spacing=8,
+                controls=[
+                    refresh_button,
+                    ft.Container(
+                        width=44,
+                        height=44,
+                        border_radius=22,
+                        bgcolor=palette.hero_card_top,
+                        alignment=ft.Alignment.CENTER,
+                        tooltip="Settings",
+                        on_click=lambda _: on_open_settings(),
+                        content=ft.Icon(
+                            ft.Icons.SETTINGS_OUTLINED,
+                            color=palette.text_primary,
+                            size=24,
+                        ),
+                    ),
+                ],
             ),
         ],
     )
