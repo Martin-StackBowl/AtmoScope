@@ -118,7 +118,7 @@ class AtmoScopeApp:
         self.page.update()
 
     def _build_search_bar(self, palette: ThemePalette) -> ft.SearchBar:
-        hint = "Search city (e.g. Cape Town, Tokyo)"
+        hint = "Search for a location (e.g. Pretoria)"
 
         async def open_search(_: ft.ControlEvent) -> None:
             await bar.open_view()
@@ -139,7 +139,7 @@ class AtmoScopeApp:
         bar = ft.SearchBar(
             full_screen=True,
             bar_hint_text=hint,
-            view_hint_text="Search city",
+            view_hint_text="Search for a location",
             bar_bgcolor=palette.card_bg,
             bar_border_side=ft.BorderSide(1, palette.card_border),
             bar_shape=ft.StadiumBorder(),
@@ -302,7 +302,7 @@ class AtmoScopeApp:
         loading_feedback = asyncio.create_task(show_loading())
         try:
             results = await search_locations(query)
-            message = f"No cities found matching '{query}'."
+            message = f"No results for '{query}'. Try a nearby town or city."
         except NetworkError as exc:
             results = []
             message = str(exc)
