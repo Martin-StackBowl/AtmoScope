@@ -17,13 +17,18 @@ def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.C
     def _svg(name: str) -> ft.Control:
         return ft.Image(
             src=f"weather_icons/{mode}/{name}_{mode}.svg",
-            width=size,
-            height=size,
+            width=size * 1.2,
+            height=size * 1.2,
             fit=ft.BoxFit.CONTAIN,
         )
 
     if icon_key == "clear_day":
-        return ft.Icon(ft.Icons.WB_SUNNY_ROUNDED, color=palette.sun, size=size)
+        return ft.Image(
+            src=f"weather_icons/{mode}/clear_day_{mode}.svg",
+            width=size * 1.1,
+            height=size * 1.1,
+            fit=ft.BoxFit.CONTAIN,
+        )
 
     if icon_key == "clear_night":
         return ft.Icon(ft.Icons.NIGHTLIGHT_ROUND, color=palette.sun, size=size * 0.9)
@@ -32,7 +37,12 @@ def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.C
         return _svg("partly_cloudy_day")
 
     if icon_key == "partly_cloudy_night":
-        return _svg("partly_cloudy_night")
+        return ft.Image(
+            src=f"weather_icons/{mode}/partly_cloudy_night_{mode}.svg",
+            width=size * 1.0,
+            height=size * 1.0,
+            fit=ft.BoxFit.CONTAIN,
+        )
 
     if icon_key == "cloudy":
         return ft.Icon(ft.Icons.CLOUD_ROUNDED, color=palette.cloud, size=size)

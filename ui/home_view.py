@@ -310,7 +310,7 @@ def build_home_view(
                                         size=24,
                                         weight=ft.FontWeight.BOLD,
                                         color=palette.text_primary,
-                                        max_lines=1,
+                                        max_lines=2,
                                         overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
                                     ft.Text(
@@ -323,8 +323,8 @@ def build_home_view(
                                 ],
                             ),
                             ft.Container(
-                                width=56,
-                                height=56,
+                                width=68,
+                                height=68,
                                 content=weather_icon(cur.icon_key, palette, size=56),
                             ),
                         ],
@@ -420,6 +420,7 @@ def build_home_view(
             hourly_cards.append(
                 ft.Container(
                     expand=True,
+                    height=120,
                     padding=ft.Padding.symmetric(vertical=14, horizontal=8),
                     border_radius=18,
                     bgcolor=palette.card_bg,

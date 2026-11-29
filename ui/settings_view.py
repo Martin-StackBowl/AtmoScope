@@ -37,7 +37,7 @@ def build_settings_view(
                         on_click=lambda _: on_back(),
                     ),
                     ft.Text(
-                        "Settings",
+                        "Back",
                         size=18,
                         weight=ft.FontWeight.BOLD,
                         color=palette.text_primary,
