@@ -53,7 +53,7 @@ WMO_CODES: dict[int, tuple[str, str]] = {
     85: ("Light snow showers", "snow_showers"),
     86: ("Snow showers", "snow_showers"),
     95: ("Thunderstorm", "thunder"),
-    96: ("Light thunderstorm with hail", "thunder_hail_light"),
+    96: ("Light hail thunderstorm", "thunder_hail_light"),
     99: ("Thunderstorm with hail", "thunder_hail"),
 }
 

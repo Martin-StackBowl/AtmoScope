@@ -256,7 +256,7 @@ def build_home_view(
                                             size=18,
                                             weight=ft.FontWeight.BOLD,
                                             color=palette.text_primary,
-                                            max_lines=1,
+                                            max_lines=2,
                                             overflow=ft.TextOverflow.ELLIPSIS,
                                         ),
                                         ft.Text(
