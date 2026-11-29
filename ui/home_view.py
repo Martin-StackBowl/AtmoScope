@@ -172,7 +172,7 @@ def build_home_view(
                                 color=palette.accent,
                             ),
                             ft.Text(
-                                "No network connection",
+                                "Could not load weather",
                                 size=18,
                                 weight=ft.FontWeight.BOLD,
                                 color=palette.text_primary,

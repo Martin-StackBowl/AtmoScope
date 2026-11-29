@@ -212,12 +212,18 @@ async def fetch_weather(location: Location) -> WeatherData:
     try:
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
             resp = await client.get(FORECAST_URL, params=params)
+            if resp.is_server_error:
+                raise NetworkError(
+                    "The weather service is temporarily unavailable. Try again in a moment."
+                )
             resp.raise_for_status()
             payload = resp.json()
-    except (httpx.HTTPError, ValueError) as exc:
+    except httpx.RequestError as exc:
         raise NetworkError(
             "No network connection. Could not refresh weather data."
         ) from exc
+    except (httpx.HTTPStatusError, ValueError) as exc:
+        raise NetworkError("Could not refresh weather data.") from exc
 
     return _parse_weather_payload(location, payload)
 

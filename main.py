@@ -18,7 +18,7 @@ from services.weather_api import (
 from ui.forecast_view import build_forecast_view
 from ui.home_view import build_home_view
 from ui.settings_view import build_settings_view
-from ui.theme import ThemePalette, resolve_palette
+from ui.theme import DARK_PALETTE, LIGHT_PALETTE, ThemePalette, resolve_palette
 
 
 class AtmoScopeApp:
@@ -61,12 +61,13 @@ class AtmoScopeApp:
         self.page.theme = ft.Theme(color_scheme_seed=palette.accent)
 
     def _show_error_banner(self, message: str) -> None:
-        palette = self._palette()
+        inverse_palette = LIGHT_PALETTE if self._palette().is_dark else DARK_PALETTE
         self.page.show_dialog(
             ft.SnackBar(
-                content=ft.Text(message, color=palette.error_text, size=13),
-                bgcolor=palette.error_bg,
+                content=ft.Text(message, color=inverse_palette.text_primary, size=13),
+                bgcolor=inverse_palette.card_bg,
                 show_close_icon=True,
+                close_icon_color=inverse_palette.text_primary,
                 duration=4000,
             )
         )
