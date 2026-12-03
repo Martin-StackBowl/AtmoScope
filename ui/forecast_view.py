@@ -32,6 +32,10 @@ def build_forecast_view(
             ft.IconButton(
                 icon=ft.Icons.ARROW_BACK_ROUNDED,
                 icon_color=palette.text_primary,
+                icon_size=24,
+                bgcolor=palette.hero_card_top,
+                width=44,
+                height=44,
                 tooltip="Back to Home",
                 on_click=lambda _: on_back(),
             ),
