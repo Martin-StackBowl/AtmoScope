@@ -66,6 +66,8 @@ def build_home_view(
             on_click=on_refresh_button,
         )
 
+    logo = app_logo(palette, size=44)
+    logo.offset = ft.Offset(x=0, y=-0.08)
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -74,7 +76,7 @@ def build_home_view(
                 spacing=12,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    app_logo(palette, size=44),
+                    logo,
                     ft.Text(
                         "AtmoScope",
                         size=20,
