@@ -28,11 +28,11 @@ jobs:
       - name: Build and verify APK
         shell: bash
         run: |
-          flet build apk --yes -v --android-permissions android.permission.INTERNET=true
+          flet build apk --yes -v --arch arm64-v8a --android-permissions android.permission.INTERNET=true
           shopt -s nullglob
           apks=(build/apk/*.apk)
           if [[ ${#apks[@]} -ne 1 ]]; then
-            echo "Expected one universal APK, found ${#apks[@]}." >&2
+            echo "Expected one ARM64 APK, found ${#apks[@]}." >&2
             exit 1
           fi
           apksigner=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner -print | sort -V | tail -n 1)
