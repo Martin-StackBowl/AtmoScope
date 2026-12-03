@@ -324,7 +324,7 @@ def build_home_view(
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=14, vertical=7),
                     border_radius=18,
-                    bgcolor=palette.hero_card_top,
+                    bgcolor=palette.header_button_bg,
                     on_click=lambda _: on_open_forecast(),
                     content=ft.Row(
                         spacing=4,
