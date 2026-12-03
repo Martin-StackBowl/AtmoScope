@@ -401,7 +401,7 @@ def build_home_view(
                             controls=[
                                 ft.Text(
                                     label,
-                                    size=11,
+                                    size=12,
                                     color=palette.text_secondary,
                                 ),
                                 ft.Text(
@@ -437,7 +437,7 @@ def build_home_view(
                         _detail_card(
                             ft.Icons.WATER_DROP_ROUNDED,
                             palette.cloud,
-                            "Chance of rain",
+                            "Rain chance",
                             f"{cur.precipitation_probability}%",
                         ),
                     ],
