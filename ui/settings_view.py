@@ -123,7 +123,7 @@ def build_settings_view(
                         app_logo(palette, size=52),
                         ft.Column(
                             spacing=3,
-                            offset=ft.Offset(x=0, y=0.35),
+                            offset=ft.Offset(x=0, y=0.34),
                             controls=[
                                 ft.Text(
                                     "AtmoScope",
