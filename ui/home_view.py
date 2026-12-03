@@ -44,7 +44,7 @@ def build_home_view(
             width=44,
             height=44,
             border_radius=22,
-            bgcolor=palette.hero_card_top,
+            bgcolor=palette.header_button_bg,
             alignment=ft.Alignment.CENTER,
             content=ft.ProgressRing(
                 width=16,
@@ -59,7 +59,7 @@ def build_home_view(
             icon=ft.Icons.REFRESH_ROUNDED,
             icon_color=palette.text_primary,
             icon_size=24,
-            bgcolor=palette.hero_card_top,
+            bgcolor=palette.header_button_bg,
             width=44,
             height=44,
             tooltip="Refresh weather",
@@ -93,7 +93,7 @@ def build_home_view(
                         width=44,
                         height=44,
                         border_radius=22,
-                        bgcolor=palette.hero_card_top,
+                        bgcolor=palette.header_button_bg,
                         alignment=ft.Alignment.CENTER,
                         tooltip="Settings",
                         on_click=lambda _: on_open_settings(),
@@ -279,7 +279,7 @@ def build_home_view(
                             ft.Container(
                                 width=1,
                                 height=44,
-                                bgcolor=palette.divider,
+                                bgcolor=palette.hero_divider,
                             ),
                             ft.Container(
                                 expand=True,

@@ -17,12 +17,14 @@ class ThemePalette:
     text_primary: str
     text_secondary: str
     accent: str
+    header_button_bg: str
     pill_selected_bg: str
     pill_selected_text: str
     card_bg: str
     card_border: str
     hero_card_top: str
     hero_card_bottom: str
+    hero_divider: str
     highlight_row_bg: str
     segment_bg: str
     divider: str
@@ -37,14 +39,16 @@ LIGHT_PALETTE = ThemePalette(
     bg_top="#EDF4FB",
     bg_bottom="#F7FAFD",
     text_primary="#0B3553",
-    text_secondary="#5B7083",
+    text_secondary="#506478",
     accent="#0E6A8C",
+    header_button_bg="#CADCEB",
     pill_selected_bg="#0B3553",
     pill_selected_text="#FFFFFF",
     card_bg="#FFFFFF",
-    card_border="#E5EEF6",
+    card_border="#D6E2ED",
     hero_card_top="#E4EFF9",
     hero_card_bottom="#DCEAF7",
+    hero_divider="#90A8BE",
     highlight_row_bg="#EAF3FA",
     segment_bg="#EDF4FB",
     divider="#D8E5F0",
@@ -61,12 +65,14 @@ DARK_PALETTE = ThemePalette(
     text_primary="#F0F6FC",
     text_secondary="#9BB0C5",
     accent="#38BDF8",
+    header_button_bg="#193754",
     pill_selected_bg="#1B567D",
     pill_selected_text="#FFFFFF",
     card_bg="#152B42",
     card_border="#1F3B58",
     hero_card_top="#193754",
     hero_card_bottom="#132B42",
+    hero_divider="#49657E",
     highlight_row_bg="#1D3D5C",
     segment_bg="#102235",
     divider="#244360",

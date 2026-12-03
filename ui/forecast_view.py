@@ -33,7 +33,7 @@ def build_forecast_view(
                 icon=ft.Icons.ARROW_BACK_ROUNDED,
                 icon_color=palette.text_primary,
                 icon_size=24,
-                bgcolor=palette.hero_card_top,
+                bgcolor=palette.header_button_bg,
                 width=44,
                 height=44,
                 tooltip="Back to Home",
