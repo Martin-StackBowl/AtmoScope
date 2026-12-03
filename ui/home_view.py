@@ -401,7 +401,7 @@ def build_home_view(
                             controls=[
                                 ft.Text(
                                     label,
-                                    size=13,
+                                    size=11,
                                     color=palette.text_secondary,
                                 ),
                                 ft.Text(
@@ -427,8 +427,6 @@ def build_home_view(
                 ),
                 ft.Row(
                     spacing=10,
-                    intrinsic_height=True,
-                    vertical_alignment=ft.CrossAxisAlignment.STRETCH,
                     controls=[
                         _detail_card(
                             ft.Icons.WB_SUNNY_OUTLINED,
@@ -446,8 +444,6 @@ def build_home_view(
                 ),
                 ft.Row(
                     spacing=10,
-                    intrinsic_height=True,
-                    vertical_alignment=ft.CrossAxisAlignment.STRETCH,
                     controls=[
                         _detail_card(
                             ft.Icons.WATER_DROP_OUTLINED,
