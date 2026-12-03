@@ -85,6 +85,7 @@ def build_forecast_view(
         selected_value=selected_tab,
         on_select=on_tab_change,
         palette=palette,
+        bgcolor=palette.card_bg,
     )
 
     rows: list[ft.Control] = []
