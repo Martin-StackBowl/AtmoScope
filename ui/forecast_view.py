@@ -150,33 +150,34 @@ def build_forecast_view(
     unit = settings.unit
     active_row: ft.Container | None = None
 
-    def row_summary(title: str, condition: str, rain_chance: float | None) -> ft.Column:
-        details: list[ft.Control] = [
-            ft.Text(condition, size=12, color=palette.text_secondary),
-        ]
-        if rain_chance is not None:
-            details.append(ft.Row(
+    def row_summary(title: str, condition: str) -> ft.Column:
+        return ft.Column(
+            expand=True,
+            spacing=2,
+            controls=[
+                ft.Text(title, size=15, weight=ft.FontWeight.BOLD, color=palette.text_primary),
+                ft.Text(condition, size=12, color=palette.text_secondary),
+            ],
+        )
+
+    def rain_chance_cell(chance: float | None) -> ft.Container:
+        cell = ft.Container(width=46, alignment=ft.Alignment.CENTER_RIGHT)
+        if chance is not None:
+            cell.content = ft.Row(
                 tight=True,
                 spacing=2,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=12, color=palette.accent),
                     ft.Text(
-                        f"{rain_chance:.0f}%",
+                        f"{chance:.0f}%",
                         size=12,
                         weight=ft.FontWeight.W_500,
                         color=palette.text_secondary,
                     ),
                 ],
-            ))
-        return ft.Column(
-            expand=True,
-            spacing=2,
-            controls=[
-                ft.Text(title, size=15, weight=ft.FontWeight.BOLD, color=palette.text_primary),
-                ft.Row(spacing=6, run_spacing=2, wrap=True, controls=details),
-            ],
-        )
+            )
+        return cell
 
     def selectable_row(
         item: ForecastItem,
@@ -325,14 +326,15 @@ def build_forecast_view(
                         f"{format_temp(item.temperature_c, unit)}{rain_description}"
                     ),
                     content=ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            row_summary(time_display, item.condition, rain_chance),
+                            row_summary(time_display, item.condition),
                             ft.Row(
-                                spacing=16,
+                                spacing=6,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
+                                    rain_chance_cell(rain_chance),
                                     ft.Container(
                                         width=34,
                                         height=34,
@@ -383,14 +385,15 @@ def build_forecast_view(
                         f"low {format_temp(item.temp_min_c, unit)}{rain_description}"
                     ),
                     content=ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            row_summary(item.day_label, item.condition, rain_chance),
+                            row_summary(item.day_label, item.condition),
                             ft.Row(
-                                spacing=16,
+                                spacing=4,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
+                                    rain_chance_cell(rain_chance),
                                     ft.Container(
                                         width=34,
                                         height=34,
@@ -398,19 +401,27 @@ def build_forecast_view(
                                         content=weather_icon(item.icon_key, palette, size=28),
                                     ),
                                     ft.Row(
-                                        spacing=8,
+                                        spacing=4,
                                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                         controls=[
-                                            ft.Text(
-                                                format_temp(item.temp_max_c, unit),
-                                                size=17,
-                                                weight=ft.FontWeight.BOLD,
-                                                color=palette.text_primary,
+                                            ft.Container(
+                                                width=38,
+                                                alignment=ft.Alignment.CENTER_RIGHT,
+                                                content=ft.Text(
+                                                    format_temp(item.temp_max_c, unit),
+                                                    size=17,
+                                                    weight=ft.FontWeight.BOLD,
+                                                    color=palette.text_primary,
+                                                ),
                                             ),
-                                            ft.Text(
-                                                format_temp(item.temp_min_c, unit),
-                                                size=15,
-                                                color=palette.text_secondary,
+                                            ft.Container(
+                                                width=32,
+                                                alignment=ft.Alignment.CENTER_RIGHT,
+                                                content=ft.Text(
+                                                    format_temp(item.temp_min_c, unit),
+                                                    size=15,
+                                                    color=palette.text_secondary,
+                                                ),
                                             ),
                                         ],
                                     ),
