@@ -7,7 +7,7 @@ from typing import Literal, Optional
 
 import flet as ft
 
-from models import AppSettings, Location, WeatherData
+from models import AppSettings, ForecastItem, HourlyForecastItem, Location, WeatherData
 from services.storage import load_state, save_state
 from services.weather_api import (
     NetworkError,
@@ -15,6 +15,7 @@ from services.weather_api import (
     fetch_weather,
     search_locations,
 )
+from ui.forecast_details_view import build_forecast_details_view
 from ui.forecast_view import build_forecast_view
 from ui.home_view import build_home_view
 from ui.settings_view import build_settings_view
@@ -28,6 +29,8 @@ class AtmoScopeApp:
         self.page = page
         self.settings, self.weather = load_state()
         self.forecast_tab: str = "hourly"  # "hourly" | "daily"
+        self._forecast_detail: tuple[WeatherData, ForecastItem] | None = None
+        self._forecast_list_weather: WeatherData | None = None
         self.is_loading: bool = self.weather is None
         self.error_message: Optional[str] = None
         self._search_bar: Optional[ft.SearchBar] = None
@@ -106,14 +109,48 @@ class AtmoScopeApp:
         view.bgcolor = palette.bg_top
 
         if view.route == "/forecast" and self.weather is not None:
+            weather = self.weather
+            self._forecast_list_weather = weather
             view_control = build_forecast_view(
                 palette=palette,
                 settings=self.settings,
-                weather=self.weather,
+                weather=weather,
                 selected_tab=self.forecast_tab,
                 on_tab_change=self._on_forecast_tab_change,
-                on_back=self._go_home,
+                on_back=self._go_back,
                 on_refresh=self._on_manual_refresh,
+                on_open_details=lambda item: self._go_forecast_details(weather, item),
+            )
+        elif view.route == "/forecast/details" and self._forecast_detail is not None:
+            weather, item = self._forecast_detail
+            fresh = self.weather
+            cached_period = False
+            if fresh is not None and fresh is not weather:
+                matching_item = None
+                if fresh.location == weather.location:
+                    if isinstance(item, HourlyForecastItem):
+                        matching_item = next(
+                            (hour for hour in fresh.hourly if hour.time_iso == item.time_iso),
+                            None,
+                        )
+                    else:
+                        matching_item = next(
+                            (day for day in fresh.daily if day.date_iso == item.date_iso),
+                            None,
+                        )
+                if matching_item is not None:
+                    weather, item = fresh, matching_item
+                    self._forecast_detail = (weather, item)
+                else:
+                    cached_period = True
+            view_control = build_forecast_details_view(
+                weather=weather,
+                item=item,
+                palette=palette,
+                unit=self.settings.unit,
+                on_back=self._go_back,
+                on_refresh=self._on_manual_refresh,
+                cached_period=cached_period,
             )
         elif view.route == "/settings":
             view_control = build_settings_view(
@@ -121,7 +158,7 @@ class AtmoScopeApp:
                 settings=self.settings,
                 on_change_appearance=self._change_appearance,
                 on_change_unit=self._change_unit,
-                on_back=self._go_home,
+                on_back=self._go_back,
             )
         else:
             if self._search_bar is None:
@@ -500,14 +537,34 @@ class AtmoScopeApp:
             return
         self._open_screen("/forecast")
 
-    def _go_home(self) -> None:
-        if len(self.page.views) > 1:
-            self.page.views.pop()
+    def _go_forecast_details(self, weather: WeatherData, item: ForecastItem) -> None:
+        if self.page.views[-1].route != "/forecast":
+            return
+        self._forecast_detail = (weather, item)
+        self.page.views.append(
+            ft.View(route="/forecast/details", padding=0, controls=[ft.Container(expand=True)])
+        )
+        self.render()
+
+    def _go_back(self) -> None:
+        if len(self.page.views) <= 1:
+            return
+        closed = self.page.views.pop()
+        if closed.route != "/forecast/details" or self._forecast_detail is None:
+            self.render()
+            return
+        self._forecast_detail = None
+        if (
+            self.weather is self._forecast_list_weather
+            and self.page.views[-1].bgcolor == self._palette().bg_top
+        ):
+            self.page.update()
+        else:
             self.render()
 
     def _on_view_pop(self, event: ft.ViewPopEvent) -> None:
         if event.view is self.page.views[-1]:
-            self._go_home()
+            self._go_back()
 
     def _on_forecast_tab_change(self, tab: str) -> None:
         self.forecast_tab = tab

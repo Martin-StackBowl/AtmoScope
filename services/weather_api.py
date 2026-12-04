@@ -21,6 +21,41 @@ IP_WHO_URL = "https://ipwho.is/"
 IP_API_URL = "http://ip-api.com/json/"
 REQUEST_TIMEOUT = 10.0
 
+HOURLY_DETAILS = {
+    "precipitation_probability": "precipitation_probability",
+    "uv_index": "uv_index",
+    "wind_speed_kmh": "wind_speed_10m",
+    "humidity": "relative_humidity_2m",
+    "apparent_temperature_c": "apparent_temperature",
+    "dew_point_c": "dew_point_2m",
+    "precipitation_mm": "precipitation",
+    "rain_mm": "rain",
+    "showers_mm": "showers",
+    "snowfall_cm": "snowfall",
+    "wind_gusts_kmh": "wind_gusts_10m",
+    "wind_direction_deg": "wind_direction_10m",
+    "cloud_cover": "cloud_cover",
+    "visibility_m": "visibility",
+}
+
+DAILY_DETAILS = {
+    "precipitation_probability_max": "precipitation_probability_max",
+    "uv_index_max": "uv_index_max",
+    "wind_speed_max_kmh": "wind_speed_10m_max",
+    "humidity_mean": "relative_humidity_2m_mean",
+    "apparent_temperature_max_c": "apparent_temperature_max",
+    "apparent_temperature_min_c": "apparent_temperature_min",
+    "precipitation_sum_mm": "precipitation_sum",
+    "rain_sum_mm": "rain_sum",
+    "showers_sum_mm": "showers_sum",
+    "snowfall_sum_cm": "snowfall_sum",
+    "wind_gusts_max_kmh": "wind_gusts_10m_max",
+    "wind_direction_dominant_deg": "wind_direction_10m_dominant",
+    "sunrise_iso": "sunrise",
+    "sunset_iso": "sunset",
+    "daylight_duration_s": "daylight_duration",
+}
+
 
 class NetworkError(Exception):
     """Raised when a network request fails or times out."""
@@ -190,12 +225,8 @@ async def fetch_weather(location: Location) -> WeatherData:
             [
                 "temperature_2m",
                 "weather_code",
-                "precipitation_probability",
-                "wind_speed_10m",
-                "relative_humidity_2m",
-                "visibility",
-                "uv_index",
                 "is_day",
+                *HOURLY_DETAILS.values(),
             ]
         ),
         "daily": ",".join(
@@ -203,12 +234,7 @@ async def fetch_weather(location: Location) -> WeatherData:
                 "weather_code",
                 "temperature_2m_max",
                 "temperature_2m_min",
-                "sunrise",
-                "sunset",
-                "uv_index_max",
-                "precipitation_probability_max",
-                "wind_speed_10m_max",
-                "relative_humidity_2m_mean",
+                *DAILY_DETAILS.values(),
             ]
         ),
     }
@@ -234,7 +260,7 @@ async def fetch_weather(location: Location) -> WeatherData:
 
 def _forecast_value(
     series: dict[str, Any], field: str, index: int
-) -> int | float | None:
+) -> int | float | str | None:
     values = series.get(field) or []
     return values[index] if index < len(values) else None
 
@@ -274,8 +300,8 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
     vis_m = float(vis_list[hour_idx]) if hour_idx < len(vis_list) and vis_list[hour_idx] is not None else 10000.0
     vis_km = round(vis_m / 1000.0, 1)
 
-    sunrise_raw = (daily_raw.get("sunrise") or [""])[0]
-    sunset_raw = (daily_raw.get("sunset") or [""])[0]
+    sunrise_raw = (daily_raw.get("sunrise") or [""])[0] or ""
+    sunset_raw = (daily_raw.get("sunset") or [""])[0] or ""
     sunrise_str = sunrise_raw.split("T")[-1][:5] if "T" in sunrise_raw else "--:--"
     sunset_str = sunset_raw.split("T")[-1][:5] if "T" in sunset_raw else "--:--"
 
@@ -303,15 +329,13 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
         updated_at=updated_str,
     )
 
-    # Next 24 hours starting at current hour
+    # Retain each day's hourly data for the detail screen.
     hourly_items: list[HourlyForecastItem] = []
     temps = hourly_raw.get("temperature_2m", [])
     codes = hourly_raw.get("weather_code", [])
     is_days = hourly_raw.get("is_day", [])
 
-    end_idx = min(hour_idx + 24, len(hourly_times))
-    for i in range(hour_idx, end_idx):
-        t_iso = str(hourly_times[i])
+    for i, t_iso in enumerate(hourly_times):
         hh_mm = t_iso.split("T")[-1][:5] if "T" in t_iso else t_iso
         h_is_day = bool(is_days[i]) if i < len(is_days) else True
         h_code = int(codes[i]) if i < len(codes) else 0
@@ -325,10 +349,10 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
                 condition=h_cond,
                 icon_key=h_icon,
                 is_day=h_is_day,
-                precipitation_probability=_forecast_value(hourly_raw, "precipitation_probability", i),
-                uv_index=_forecast_value(hourly_raw, "uv_index", i),
-                wind_speed_kmh=_forecast_value(hourly_raw, "wind_speed_10m", i),
-                humidity=_forecast_value(hourly_raw, "relative_humidity_2m", i),
+                **{
+                    attr: _forecast_value(hourly_raw, field, i)
+                    for attr, field in HOURLY_DETAILS.items()
+                },
             )
         )
 
@@ -355,10 +379,10 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
                 weather_code=d_code,
                 condition=d_cond,
                 icon_key=d_icon,
-                precipitation_probability_max=_forecast_value(daily_raw, "precipitation_probability_max", i),
-                uv_index_max=_forecast_value(daily_raw, "uv_index_max", i),
-                wind_speed_max_kmh=_forecast_value(daily_raw, "wind_speed_10m_max", i),
-                humidity_mean=_forecast_value(daily_raw, "relative_humidity_2m_mean", i),
+                **{
+                    attr: _forecast_value(daily_raw, field, i)
+                    for attr, field in DAILY_DETAILS.items()
+                },
             )
         )
 
@@ -368,4 +392,5 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
         hourly=hourly_items,
         daily=daily_items,
         fetched_at_iso=datetime.now().isoformat(timespec="seconds"),
+        current_hour_index=hour_idx,
     )

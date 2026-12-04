@@ -352,7 +352,7 @@ def build_home_view(
         )
 
         hourly_cards: list[ft.Control] = []
-        for item in weather.hourly[1:5]:
+        for item in weather.upcoming_hourly[1:5]:
             hourly_cards.append(
                 ft.Container(
                     expand=True,

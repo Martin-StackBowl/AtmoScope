@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
 
@@ -91,6 +91,16 @@ class HourlyForecastItem:
     uv_index: float | None = None
     wind_speed_kmh: float | None = None
     humidity: float | None = None
+    apparent_temperature_c: float | None = None
+    dew_point_c: float | None = None
+    precipitation_mm: float | None = None
+    rain_mm: float | None = None
+    showers_mm: float | None = None
+    snowfall_cm: float | None = None
+    wind_gusts_kmh: float | None = None
+    wind_direction_deg: float | None = None
+    cloud_cover: float | None = None
+    visibility_m: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -105,10 +115,7 @@ class HourlyForecastItem:
             condition=str(data["condition"]),
             icon_key=str(data["icon_key"]),
             is_day=bool(data.get("is_day", True)),
-            precipitation_probability=data.get("precipitation_probability"),
-            uv_index=data.get("uv_index"),
-            wind_speed_kmh=data.get("wind_speed_kmh"),
-            humidity=data.get("humidity"),
+            **{entry.name: data.get(entry.name) for entry in fields(cls) if entry.default is None},
         )
 
 
@@ -127,6 +134,17 @@ class DailyForecastItem:
     uv_index_max: float | None = None
     wind_speed_max_kmh: float | None = None
     humidity_mean: float | None = None
+    apparent_temperature_max_c: float | None = None
+    apparent_temperature_min_c: float | None = None
+    precipitation_sum_mm: float | None = None
+    rain_sum_mm: float | None = None
+    showers_sum_mm: float | None = None
+    snowfall_sum_cm: float | None = None
+    wind_gusts_max_kmh: float | None = None
+    wind_direction_dominant_deg: float | None = None
+    sunrise_iso: str | None = None
+    sunset_iso: str | None = None
+    daylight_duration_s: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -141,11 +159,11 @@ class DailyForecastItem:
             weather_code=int(data["weather_code"]),
             condition=str(data["condition"]),
             icon_key=str(data["icon_key"]),
-            precipitation_probability_max=data.get("precipitation_probability_max"),
-            uv_index_max=data.get("uv_index_max"),
-            wind_speed_max_kmh=data.get("wind_speed_max_kmh"),
-            humidity_mean=data.get("humidity_mean"),
+            **{entry.name: data.get(entry.name) for entry in fields(cls) if entry.default is None},
         )
+
+
+ForecastItem = HourlyForecastItem | DailyForecastItem
 
 
 @dataclass
@@ -157,6 +175,12 @@ class WeatherData:
     hourly: list[HourlyForecastItem] = field(default_factory=list)
     daily: list[DailyForecastItem] = field(default_factory=list)
     fetched_at_iso: str = ""
+    current_hour_index: int = 0
+
+    @property
+    def upcoming_hourly(self) -> list[HourlyForecastItem]:
+        """The current slot and up to 23 following hours for the short lists."""
+        return self.hourly[self.current_hour_index : self.current_hour_index + 24]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -165,6 +189,7 @@ class WeatherData:
             "hourly": [item.to_dict() for item in self.hourly],
             "daily": [item.to_dict() for item in self.daily],
             "fetched_at_iso": self.fetched_at_iso,
+            "current_hour_index": self.current_hour_index,
         }
 
     @classmethod
@@ -175,6 +200,7 @@ class WeatherData:
             hourly=[HourlyForecastItem.from_dict(x) for x in data.get("hourly", [])],
             daily=[DailyForecastItem.from_dict(x) for x in data.get("daily", [])],
             fetched_at_iso=str(data.get("fetched_at_iso", "")),
+            current_hour_index=max(0, int(data.get("current_hour_index", 0))),
         )
 
 

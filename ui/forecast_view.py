@@ -7,16 +7,17 @@ from typing import Awaitable, Callable
 
 import flet as ft
 
-from models import AppSettings, DailyForecastItem, HourlyForecastItem, WeatherData
+from models import AppSettings, ForecastItem, HourlyForecastItem, WeatherData
 from services.storage import format_temp
 from ui.theme import ThemePalette
 from ui.widgets import segmented_control, weather_detail_card, weather_icon
 
 
 def _forecast_quick_view(
-    item: HourlyForecastItem | DailyForecastItem,
+    item: ForecastItem,
     palette: ThemePalette,
     on_dismiss: Callable[[], Awaitable[None]],
+    on_open_details: Callable[[], Awaitable[None]],
 ) -> ft.BottomSheet:
     if isinstance(item, HourlyForecastItem):
         moment = datetime.fromisoformat(item.time_iso)
@@ -115,6 +116,14 @@ def _forecast_quick_view(
                             ),
                         ],
                     ),
+                    ft.FilledButton(
+                        "View full forecast",
+                        width=float("inf"),
+                        height=44,
+                        bgcolor=palette.pill_selected_bg,
+                        color=palette.pill_selected_text,
+                        on_click=on_open_details,
+                    ),
                 ],
             ),
             minimum_padding=ft.Padding.only(left=16, right=16, bottom=16),
@@ -131,13 +140,14 @@ def build_forecast_view(
     on_tab_change: Callable[[str], None],
     on_back: Callable[[], None],
     on_refresh: Callable[[], Awaitable[None]],
+    on_open_details: Callable[[ForecastItem], None],
 ) -> ft.Control:
     """Build the scrollable, pull-to-refresh Forecast screen."""
     unit = settings.unit
     active_row: ft.Container | None = None
 
     def selectable_row(
-        item: HourlyForecastItem | DailyForecastItem,
+        item: ForecastItem,
         content: ft.Row,
         description: str,
     ) -> ft.Semantics:
@@ -146,19 +156,29 @@ def build_forecast_view(
             if active_row is not None:
                 return
             page = event.page
+            details_requested = False
 
             async def dismiss() -> None:
                 nonlocal active_row
                 active_row = None
                 row.bgcolor = ft.Colors.TRANSPARENT
                 accessible_row.selected = False
-                page.update()
+                if details_requested:
+                    on_open_details(item)
+                else:
+                    page.update()
+
+            async def open_details() -> None:
+                nonlocal details_requested
+                if sheet.open:
+                    details_requested = page.pop_dialog() is sheet
 
             active_row = row
             row.bgcolor = palette.highlight_row_bg
             accessible_row.selected = True
             accessible_row.update()
-            page.show_dialog(_forecast_quick_view(item, palette, dismiss))
+            sheet = _forecast_quick_view(item, palette, dismiss, open_details)
+            page.show_dialog(sheet)
 
         row = ft.Container(
             padding=ft.Padding.symmetric(horizontal=18, vertical=14),
@@ -249,7 +269,7 @@ def build_forecast_view(
             weight=ft.FontWeight.BOLD,
             color=palette.text_primary,
         )
-        hourly_list = weather.hourly[1:13]
+        hourly_list = weather.upcoming_hourly[1:13]
         for idx, item in enumerate(hourly_list):
             time_display = (
                 f"{item.time_iso.split('T')[-1][:5]} · Now"
