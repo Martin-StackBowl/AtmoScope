@@ -142,7 +142,15 @@ def build_forecast_details_view(
                 ft.Row(
                     vertical_alignment=ft.CrossAxisAlignment.START,
                     controls=[
-                        ft.Container(expand=True, content=secondary(label)),
+                        ft.Container(
+                            expand=True,
+                            content=ft.Text(
+                                label,
+                                size=13,
+                                weight=ft.FontWeight.W_500,
+                                color=palette.text_secondary,
+                            ),
+                        ),
                         ft.Container(
                             expand=True,
                             content=ft.Text(
