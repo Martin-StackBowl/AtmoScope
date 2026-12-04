@@ -45,3 +45,4 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 7
+# Build with updated weather text at the bottom.
