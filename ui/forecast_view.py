@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from statistics import mean
 from typing import Awaitable, Callable
 
 import flet as ft
@@ -15,6 +16,7 @@ from ui.widgets import segmented_control, weather_detail_card, weather_icon
 
 def _forecast_quick_view(
     item: ForecastItem,
+    hourly: list[HourlyForecastItem],
     palette: ThemePalette,
     on_dismiss: Callable[[], Awaitable[None]],
     on_open_details: Callable[[], Awaitable[None]],
@@ -23,28 +25,30 @@ def _forecast_quick_view(
         moment = datetime.fromisoformat(item.time_iso)
         hour = moment.strftime("%H:%M")
         title = f"{moment:%a} {moment.day} {moment:%b} · {hour}"
-        rain, uv, wind, humidity = (
-            item.precipitation_probability,
+        cloud_cover, uv, wind, humidity = (
+            item.cloud_cover,
             item.uv_index,
             item.wind_speed_kmh,
             item.humidity,
         )
-        rain_caption = f"Hour to {hour}"
-        uv_caption = wind_caption = humidity_caption = f"At {hour}"
+        cloud_caption = uv_caption = wind_caption = humidity_caption = f"At {hour}"
     else:
         day = date.fromisoformat(item.date_iso)
         title = f"{day:%A} {day.day} {day:%B}"
         if item.day_label == "Today":
             title = f"Today · {day.day} {day:%B}"
-        rain, uv, wind, humidity = (
-            item.precipitation_probability_max,
+        uv, wind, humidity = (
             item.uv_index_max,
             item.wind_speed_max_kmh,
             item.humidity_mean,
         )
-        rain_caption = "Peak hourly"
+        hourly_cloud_cover = [
+            hour.cloud_cover for hour in hourly
+            if hour.time_iso[:10] == item.date_iso and hour.cloud_cover is not None
+        ]
+        cloud_cover = mean(hourly_cloud_cover) if hourly_cloud_cover else None
         uv_caption = wind_caption = "Daily peak"
-        humidity_caption = "Daily average"
+        cloud_caption = humidity_caption = "Daily average"
 
     def card(
         icon: ft.IconData, label: str, value: str | None, caption: str, color: str
@@ -89,10 +93,10 @@ def _forecast_quick_view(
                                 palette.sun,
                             ),
                             card(
-                                ft.Icons.WATER_DROP_ROUNDED,
-                                "Rain chance",
-                                f"{rain:.0f}%" if rain is not None else None,
-                                rain_caption,
+                                ft.Icons.CLOUD_OUTLINED,
+                                "Cloud cover",
+                                f"{cloud_cover:.0f}%" if cloud_cover is not None else None,
+                                cloud_caption,
                                 palette.cloud,
                             ),
                         ],
@@ -109,7 +113,7 @@ def _forecast_quick_view(
                             ),
                             card(
                                 ft.Icons.AIR_ROUNDED,
-                                "Wind",
+                                "Wind speed",
                                 f"{wind:.0f} km/h" if wind is not None else None,
                                 wind_caption,
                                 palette.cloud,
@@ -146,6 +150,34 @@ def build_forecast_view(
     unit = settings.unit
     active_row: ft.Container | None = None
 
+    def row_summary(title: str, condition: str, rain_chance: float | None) -> ft.Column:
+        details: list[ft.Control] = [
+            ft.Text(condition, size=12, color=palette.text_secondary),
+        ]
+        if rain_chance is not None:
+            details.append(ft.Row(
+                tight=True,
+                spacing=2,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=12, color=palette.accent),
+                    ft.Text(
+                        f"{rain_chance:.0f}%",
+                        size=12,
+                        weight=ft.FontWeight.W_500,
+                        color=palette.text_secondary,
+                    ),
+                ],
+            ))
+        return ft.Column(
+            expand=True,
+            spacing=2,
+            controls=[
+                ft.Text(title, size=15, weight=ft.FontWeight.BOLD, color=palette.text_primary),
+                ft.Row(spacing=6, run_spacing=2, wrap=True, controls=details),
+            ],
+        )
+
     def selectable_row(
         item: ForecastItem,
         content: ft.Row,
@@ -177,7 +209,7 @@ def build_forecast_view(
             row.bgcolor = palette.highlight_row_bg
             accessible_row.selected = True
             accessible_row.update()
-            sheet = _forecast_quick_view(item, palette, dismiss, open_details)
+            sheet = _forecast_quick_view(item, weather.hourly, palette, dismiss, open_details)
             page.show_dialog(sheet)
 
         row = ft.Container(
@@ -283,30 +315,20 @@ def build_forecast_view(
             )
         for idx, item in enumerate(hourly_list):
             time_display = item.hour_label
+            rain_chance = item.precipitation_probability
+            rain_description = f", rain chance {rain_chance:.0f}%" if rain_chance is not None else ""
             rows.append(
                 selectable_row(
                     item,
-                    description=f"{time_display}, {item.condition}, {format_temp(item.temperature_c, unit)}",
+                    description=(
+                        f"{time_display}, {item.condition}, "
+                        f"{format_temp(item.temperature_c, unit)}{rain_description}"
+                    ),
                     content=ft.Row(
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Column(
-                                spacing=2,
-                                controls=[
-                                    ft.Text(
-                                        time_display,
-                                        size=15,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=palette.text_primary,
-                                    ),
-                                    ft.Text(
-                                        item.condition,
-                                        size=12,
-                                        color=palette.text_secondary,
-                                    ),
-                                ],
-                            ),
+                            row_summary(time_display, item.condition, rain_chance),
                             ft.Row(
                                 spacing=16,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -348,33 +370,23 @@ def build_forecast_view(
                 color=palette.text_primary,
             )
         for idx, item in enumerate(weather.daily):
+            rain_chance = item.precipitation_probability_max
+            rain_description = (
+                f", peak hourly rain chance {rain_chance:.0f}%" if rain_chance is not None else ""
+            )
             rows.append(
                 selectable_row(
                     item,
                     description=(
                         f"{item.day_label}, {item.condition}, "
-                        f"high {format_temp(item.temp_max_c, unit)}, low {format_temp(item.temp_min_c, unit)}"
+                        f"high {format_temp(item.temp_max_c, unit)}, "
+                        f"low {format_temp(item.temp_min_c, unit)}{rain_description}"
                     ),
                     content=ft.Row(
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Column(
-                                spacing=2,
-                                controls=[
-                                    ft.Text(
-                                        item.day_label,
-                                        size=15,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=palette.text_primary,
-                                    ),
-                                    ft.Text(
-                                        item.condition,
-                                        size=12,
-                                        color=palette.text_secondary,
-                                    ),
-                                ],
-                            ),
+                            row_summary(item.day_label, item.condition, rain_chance),
                             ft.Row(
                                 spacing=16,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
