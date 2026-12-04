@@ -150,7 +150,7 @@ class AtmoScopeApp:
         self.page.update()
 
     def _build_search_bar(self) -> ft.SearchBar:
-        hint = "Search for a location (e.g. Pretoria)"
+        hint = "Search for a location"
 
         async def open_search(_: ft.ControlEvent) -> None:
             await bar.open_view()
