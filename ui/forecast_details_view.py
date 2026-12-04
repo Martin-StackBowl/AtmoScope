@@ -324,7 +324,7 @@ def build_forecast_details_view(
                 tooltip="Back to forecast",
                 on_click=lambda _: on_back(),
             ),
-            heading("Forecast", 20),
+            heading("Full forecast", 20),
         ],
     )
     controls: list[ft.Control] = [
