@@ -158,7 +158,7 @@ def build_forecast_details_view(
     ) -> ft.Container:
         if not hours:
             return surface(heading(title), secondary("No hourly entries for this period."))
-        modes = [("weather", "Weather"), ("wind", "Wind"), ("comfort", "Comfort"), ("sky", "Sky")]
+        modes = [("weather", "Rain"), ("wind", "Wind"), ("comfort", "Comfort"), ("sky", "Sky")]
         detail = ft.Container()
 
         def readings(hour: HourlyForecastItem, mode: str) -> list[tuple[str, str]]:
