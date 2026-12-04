@@ -116,6 +116,8 @@ def segmented_control(
     on_select: Callable[[str], None],
     palette: ThemePalette,
     height: float = 46,
+    *,
+    bgcolor: str | None = None,
 ) -> ft.Control:
     """Pill-shaped segmented toggle matching Forecast and Settings mockups."""
     items: list[ft.Control] = []
@@ -146,7 +148,7 @@ def segmented_control(
         height=height,
         padding=ft.Padding.all(4),
         border_radius=height / 2,
-        bgcolor=palette.segment_bg,
+        bgcolor=palette.segment_bg if bgcolor is None else bgcolor,
         border=ft.Border.all(1, palette.card_border),
         content=ft.Row(controls=items, spacing=4),
     )

@@ -27,7 +27,6 @@ class AtmoScopeApp:
     def __init__(self, page: ft.Page) -> None:
         self.page = page
         self.settings, self.weather = load_state()
-        self.route: str = "home"  # "home" | "forecast" | "settings"
         self.forecast_tab: str = "hourly"  # "hourly" | "daily"
         self.is_loading: bool = self.weather is None
         self.error_message: Optional[str] = None
@@ -36,9 +35,10 @@ class AtmoScopeApp:
         self._weather_request = 0
         self._manual_refresh_trigger: Literal["button", "gesture"] | None = None
 
-        self._root_container = ft.Container(expand=True)
         self._apply_page_theme()
-        self.page.add(self._root_container)
+        self.page.on_platform_brightness_change = self._on_platform_brightness_change
+        self.page.on_view_pop = self._on_view_pop
+        self.page.views[0].controls.append(ft.Container(expand=True))
         self.render()
 
         # Always attempt a background refresh on launch (cache-first if offline)
@@ -56,9 +56,35 @@ class AtmoScopeApp:
         self.page.theme_mode = mode_map.get(
             self.settings.appearance, ft.ThemeMode.SYSTEM
         )
-        palette = self._palette()
-        self.page.bgcolor = palette.bg_top
-        self.page.theme = ft.Theme(color_scheme_seed=palette.accent)
+        self.page.theme = self._build_theme(LIGHT_PALETTE)
+        self.page.dark_theme = self._build_theme(DARK_PALETTE)
+
+    def _build_theme(self, palette: ThemePalette) -> ft.Theme:
+        icon_brightness = ft.Brightness.LIGHT if palette.is_dark else ft.Brightness.DARK
+        return ft.Theme(
+            color_scheme_seed=palette.accent,
+            color_scheme=ft.ColorScheme(
+                primary=palette.accent,
+                surface=palette.bg_top,
+                surface_container=palette.card_bg,
+                on_surface=palette.text_primary,
+                on_surface_variant=palette.text_secondary,
+                outline_variant=palette.card_border,
+            ),
+            system_overlay_style=ft.SystemOverlayStyle(
+                status_bar_color=palette.bg_top,
+                status_bar_icon_brightness=icon_brightness,
+                status_bar_brightness=(
+                    ft.Brightness.DARK if palette.is_dark else ft.Brightness.LIGHT
+                ),
+                system_navigation_bar_color=palette.bg_bottom,
+                system_navigation_bar_icon_brightness=icon_brightness,
+            ),
+        )
+
+    def _on_platform_brightness_change(self, _: ft.ControlEvent) -> None:
+        if self.settings.appearance == "system":
+            self.render()
 
     def _show_error_banner(self, message: str) -> None:
         inverse_palette = LIGHT_PALETTE if self._palette().is_dark else DARK_PALETTE
@@ -75,9 +101,10 @@ class AtmoScopeApp:
     def render(self) -> None:
         """Rebuild active screen into the root container."""
         palette = self._palette()
-        self.page.bgcolor = palette.bg_top
+        view = self.page.views[-1]
+        view.bgcolor = palette.bg_top
 
-        if self.route == "forecast" and self.weather is not None:
+        if view.route == "/forecast" and self.weather is not None:
             view_control = build_forecast_view(
                 palette=palette,
                 settings=self.settings,
@@ -87,7 +114,7 @@ class AtmoScopeApp:
                 on_back=self._go_home,
                 on_refresh=self._on_manual_refresh,
             )
-        elif self.route == "settings":
+        elif view.route == "/settings":
             view_control = build_settings_view(
                 palette=palette,
                 settings=self.settings,
@@ -97,7 +124,7 @@ class AtmoScopeApp:
             )
         else:
             if self._search_bar is None:
-                self._search_bar = self._build_search_bar(palette)
+                self._search_bar = self._build_search_bar()
             view_control = build_home_view(
                 palette=palette,
                 settings=self.settings,
@@ -113,15 +140,16 @@ class AtmoScopeApp:
                 on_retry=self._on_retry,
             )
 
-        self._root_container.gradient = ft.LinearGradient(
+        root_container = view.controls[0]
+        root_container.gradient = ft.LinearGradient(
             begin=ft.Alignment.TOP_CENTER,
             end=ft.Alignment.BOTTOM_CENTER,
             colors=[palette.bg_top, palette.bg_bottom],
         )
-        self._root_container.content = view_control
+        root_container.content = ft.SafeArea(content=view_control)
         self.page.update()
 
-    def _build_search_bar(self, palette: ThemePalette) -> ft.SearchBar:
+    def _build_search_bar(self) -> ft.SearchBar:
         hint = "Search for a location (e.g. Pretoria)"
 
         async def open_search(_: ft.ControlEvent) -> None:
@@ -144,41 +172,41 @@ class AtmoScopeApp:
             full_screen=True,
             bar_hint_text=hint,
             view_hint_text="Search for a location",
-            bar_bgcolor=palette.card_bg,
-            bar_border_side=ft.BorderSide(1, palette.card_border),
+            bar_bgcolor=ft.Colors.SURFACE_CONTAINER,
+            bar_border_side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
             bar_shape=ft.StadiumBorder(),
             bar_elevation=2,
-            bar_shadow_color="#30000000" if palette.is_dark else "#120B3553",
+            bar_shadow_color=ft.Colors.with_opacity(0.12, ft.Colors.SHADOW),
             bar_padding=ft.Padding.symmetric(horizontal=16),
             bar_size_constraints=ft.BoxConstraints(min_height=50, max_height=50),
-            bar_text_style=ft.TextStyle(size=14, color=palette.text_primary),
-            bar_hint_text_style=ft.TextStyle(size=14, color=palette.text_secondary),
-            bar_leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=palette.accent, size=20),
+            bar_text_style=ft.TextStyle(size=14, color=ft.Colors.ON_SURFACE),
+            bar_hint_text_style=ft.TextStyle(size=14, color=ft.Colors.ON_SURFACE_VARIANT),
+            bar_leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=ft.Colors.PRIMARY, size=20),
             bar_trailing=[
                 ft.IconButton(
                     icon=ft.Icons.SEARCH_ROUNDED,
-                    icon_color=palette.text_primary,
+                    icon_color=ft.Colors.ON_SURFACE,
                     icon_size=20,
                     tooltip="Search city",
                     on_click=open_search,
                 ),
             ],
-            view_bgcolor=palette.bg_top,
-            divider_color=palette.divider,
+            view_bgcolor=ft.Colors.SURFACE,
+            divider_color=ft.Colors.OUTLINE_VARIANT,
             view_header_height=60,
             view_bar_padding=ft.Padding.symmetric(horizontal=12),
-            view_header_text_style=ft.TextStyle(size=16, color=palette.text_primary),
-            view_hint_text_style=ft.TextStyle(size=16, color=palette.text_secondary),
+            view_header_text_style=ft.TextStyle(size=16, color=ft.Colors.ON_SURFACE),
+            view_hint_text_style=ft.TextStyle(size=16, color=ft.Colors.ON_SURFACE_VARIANT),
             view_leading=ft.IconButton(
                 icon=ft.Icons.ARROW_BACK_ROUNDED,
-                icon_color=palette.text_primary,
+                icon_color=ft.Colors.ON_SURFACE,
                 tooltip="Back",
                 on_click=back,
             ),
             view_trailing=[
                 ft.IconButton(
                     icon=ft.Icons.CLOSE_ROUNDED,
-                    icon_color=palette.text_primary,
+                    icon_color=ft.Colors.ON_SURFACE,
                     tooltip="Clear search",
                     opacity=0,
                     disabled=True,
@@ -279,7 +307,7 @@ class AtmoScopeApp:
             clear_button.opacity = 1 if bar.value else 0
             clear_button.disabled = not bar.value
         bar.controls = []
-        bar.update()
+        self.page.update(bar)
         if len(query) >= 2:
             self.page.run_task(self._search_task, bar, query, self._search_request, delay)
 
@@ -290,35 +318,27 @@ class AtmoScopeApp:
             await asyncio.sleep(delay)
         if request != self._search_request or bar is not self._search_bar:
             return
-        palette = self._palette()
 
         async def show_loading() -> None:
             await asyncio.sleep(0.2)
             if request != self._search_request or bar is not self._search_bar:
                 return
-            ring_size = 24
-            media = self.page.media
-            safe_top = media.padding.top
-            bottom_inset = max(media.padding.bottom, media.view_insets.bottom)
-            visible_height = (self.page.height or 640) - safe_top - bottom_inset
-            # Flet lays out suggestions after the header and its 1 px divider.
-            top_padding = max(
-                0, (visible_height - ring_size) / 2 - (bar.view_header_height or 0) - 1
-            )
+            # The native search view scrolls suggestions above the keyboard.
             bar.controls = [
-                ft.Container(
-                    alignment=ft.Alignment.CENTER,
-                    padding=ft.Padding.only(top=top_padding),
-                    content=ft.ProgressRing(
-                        width=ring_size,
-                        height=ring_size,
-                        stroke_width=2,
-                        color=palette.accent,
-                        semantics_label="Searching cities",
-                    ),
+                self._search_suggestion_content(
+                    ft.Container(
+                        alignment=ft.Alignment.CENTER,
+                        content=ft.ProgressRing(
+                            width=24,
+                            height=24,
+                            stroke_width=2,
+                            color=ft.Colors.PRIMARY,
+                            semantics_label="Searching cities",
+                        ),
+                    )
                 )
             ]
-            bar.update()
+            self.page.update(bar)
 
         loading_feedback = asyncio.create_task(show_loading())
         try:
@@ -348,16 +368,16 @@ class AtmoScopeApp:
 
         rows = [
             ft.ListTile(
-                leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=palette.accent),
+                leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, color=ft.Colors.PRIMARY),
                 title=ft.Text(
                     location.name,
-                    color=palette.text_primary,
+                    color=ft.Colors.ON_SURFACE,
                     weight=ft.FontWeight.W_600,
                 ),
                 subtitle=ft.Text(
                     ", ".join(filter(None, (location.region, location.country)))
                     or f"{location.latitude:.2f}, {location.longitude:.2f}",
-                    color=palette.text_secondary,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
                 on_click=bind_selection(location),
             )
@@ -370,23 +390,27 @@ class AtmoScopeApp:
                     card_contents.append(
                         ft.Container(
                             padding=ft.Padding.symmetric(horizontal=16),
-                            content=ft.Divider(height=1, color=palette.divider),
+                            content=ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT),
                         )
                     )
                 card_contents.append(row)
             content = ft.Container(
-                bgcolor=palette.card_bg,
-                border=ft.Border.all(1, palette.card_border),
+                bgcolor=ft.Colors.SURFACE_CONTAINER,
+                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 border_radius=24,
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                 content=ft.Column(spacing=0, controls=card_contents),
             )
         else:
-            content = ft.Text(message, color=palette.text_secondary)
-        bar.controls = [
-            ft.Container(padding=ft.Padding.all(16), content=content)
-        ]
-        bar.update()
+            content = ft.Text(message, color=ft.Colors.ON_SURFACE_VARIANT)
+        bar.controls = [self._search_suggestion_content(content)]
+        self.page.update(bar)
+
+    def _search_suggestion_content(self, content: ft.Control) -> ft.SafeArea:
+        return ft.SafeArea(
+            avoid_intrusions_top=False,
+            content=ft.Container(padding=ft.Padding.all(16), content=content),
+        )
 
     async def _load_location_task(self, location: Location, request: int) -> None:
         if self.weather is None:
@@ -414,23 +438,32 @@ class AtmoScopeApp:
     def _go_forecast(self) -> None:
         if self.weather is None:
             return
-        self.route = "forecast"
-        self._search_request += 1
-        self._search_bar = None
-        self.render()
+        self._open_screen("/forecast")
 
     def _go_home(self) -> None:
-        self.route = "home"
-        self.render()
+        if len(self.page.views) > 1:
+            self.page.views.pop()
+            self.render()
+
+    def _on_view_pop(self, event: ft.ViewPopEvent) -> None:
+        if event.view is self.page.views[-1]:
+            self._go_home()
 
     def _on_forecast_tab_change(self, tab: str) -> None:
         self.forecast_tab = tab
         self.render()
 
     def _go_settings(self) -> None:
-        self.route = "settings"
+        self._open_screen("/settings")
+
+    def _open_screen(self, route: str) -> None:
+        if len(self.page.views) > 1:
+            return
         self._search_request += 1
         self._search_bar = None
+        self.page.views.append(
+            ft.View(route=route, padding=0, controls=[ft.Container(expand=True)])
+        )
         self.render()
 
     def _change_appearance(self, appearance: str) -> None:

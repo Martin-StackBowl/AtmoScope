@@ -32,6 +32,10 @@ def build_forecast_view(
             ft.IconButton(
                 icon=ft.Icons.ARROW_BACK_ROUNDED,
                 icon_color=palette.text_primary,
+                icon_size=24,
+                bgcolor=palette.header_button_bg,
+                width=44,
+                height=44,
                 tooltip="Back to Home",
                 on_click=lambda _: on_back(),
             ),
@@ -81,6 +85,7 @@ def build_forecast_view(
         selected_value=selected_tab,
         on_select=on_tab_change,
         palette=palette,
+        bgcolor=palette.card_bg,
     )
 
     rows: list[ft.Control] = []

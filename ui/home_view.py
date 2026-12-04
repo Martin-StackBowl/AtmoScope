@@ -44,7 +44,7 @@ def build_home_view(
             width=44,
             height=44,
             border_radius=22,
-            bgcolor=palette.hero_card_top,
+            bgcolor=palette.header_button_bg,
             alignment=ft.Alignment.CENTER,
             content=ft.ProgressRing(
                 width=16,
@@ -59,13 +59,15 @@ def build_home_view(
             icon=ft.Icons.REFRESH_ROUNDED,
             icon_color=palette.text_primary,
             icon_size=24,
-            bgcolor=palette.hero_card_top,
+            bgcolor=palette.header_button_bg,
             width=44,
             height=44,
             tooltip="Refresh weather",
             on_click=on_refresh_button,
         )
 
+    logo = app_logo(palette, size=44)
+    logo.offset = ft.Offset(x=0, y=-0.08)
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -74,7 +76,7 @@ def build_home_view(
                 spacing=12,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    app_logo(palette, size=44),
+                    logo,
                     ft.Text(
                         "AtmoScope",
                         size=20,
@@ -91,7 +93,7 @@ def build_home_view(
                         width=44,
                         height=44,
                         border_radius=22,
-                        bgcolor=palette.hero_card_top,
+                        bgcolor=palette.header_button_bg,
                         alignment=ft.Alignment.CENTER,
                         tooltip="Settings",
                         on_click=lambda _: on_open_settings(),
@@ -277,7 +279,7 @@ def build_home_view(
                             ft.Container(
                                 width=1,
                                 height=44,
-                                bgcolor=palette.divider,
+                                bgcolor=palette.hero_divider,
                             ),
                             ft.Container(
                                 expand=True,
@@ -322,7 +324,7 @@ def build_home_view(
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=14, vertical=7),
                     border_radius=18,
-                    bgcolor=palette.hero_card_top,
+                    bgcolor=palette.header_button_bg,
                     on_click=lambda _: on_open_forecast(),
                     content=ft.Row(
                         spacing=4,
