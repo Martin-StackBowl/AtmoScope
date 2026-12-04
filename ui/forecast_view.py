@@ -140,10 +140,7 @@ def build_forecast_view(
         item: HourlyForecastItem | DailyForecastItem,
         content: ft.Row,
         description: str,
-        is_today: bool = False,
     ) -> ft.Semantics:
-        idle_color = palette.highlight_row_bg if is_today else ft.Colors.TRANSPARENT
-
         async def select(event: ft.ControlEvent) -> None:
             nonlocal active_row
             if active_row is not None:
@@ -153,12 +150,12 @@ def build_forecast_view(
             async def dismiss() -> None:
                 nonlocal active_row
                 active_row = None
-                row.bgcolor = idle_color
+                row.bgcolor = ft.Colors.TRANSPARENT
                 accessible_row.selected = False
                 page.update()
 
             active_row = row
-            row.bgcolor = palette.header_button_bg if is_today else palette.highlight_row_bg
+            row.bgcolor = palette.highlight_row_bg
             accessible_row.selected = True
             accessible_row.update()
             page.show_dialog(_forecast_quick_view(item, palette, dismiss))
@@ -166,7 +163,7 @@ def build_forecast_view(
         row = ft.Container(
             padding=ft.Padding.symmetric(horizontal=18, vertical=14),
             border_radius=18,
-            bgcolor=idle_color,
+            bgcolor=ft.Colors.TRANSPARENT,
             ink=True,
             on_click=select,
             content=content,
@@ -324,11 +321,9 @@ def build_forecast_view(
                 color=palette.text_primary,
             )
         for idx, item in enumerate(weather.daily):
-            is_today = idx == 0
             rows.append(
                 selectable_row(
                     item,
-                    is_today=is_today,
                     description=(
                         f"{item.day_label}, {item.condition}, "
                         f"high {format_temp(item.temp_max_c, unit)}, low {format_temp(item.temp_min_c, unit)}"
@@ -386,7 +381,7 @@ def build_forecast_view(
                     ),
                 )
             )
-            if idx < len(weather.daily) - 1 and not is_today:
+            if idx < len(weather.daily) - 1:
                 rows.append(
                     ft.Container(
                         padding=ft.Padding.symmetric(horizontal=18),
