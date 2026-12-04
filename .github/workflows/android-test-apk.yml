@@ -41,7 +41,7 @@ jobs:
           cp "${apks[0]}" AtmoScope-test.apk
       - uses: actions/upload-artifact@v7
         with:
-          path: AtmoScope-test.apk
+          path: AtmoScope-tesft.apk
           archive: false
           if-no-files-found: error
           retention-days: 7
