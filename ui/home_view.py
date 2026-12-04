@@ -10,7 +10,7 @@ import flet as ft
 from models import AppSettings, WeatherData
 from services.storage import format_temp
 from ui.theme import ThemePalette
-from ui.widgets import app_logo, weather_detail_card, weather_icon
+from ui.widgets import app_logo, weather_detail_card, weather_hero_card, weather_icon
 
 
 def _greeting_text() -> str:
@@ -214,101 +214,35 @@ def build_home_view(
             ft.TextSpan(f"{' · ' if loc.country else ''}Updated {cur.updated_at}")
         )
 
-        hero_card = ft.Container(
-            padding=ft.Padding.all(20),
-            border_radius=24,
-            gradient=ft.LinearGradient(
-                begin=ft.Alignment.TOP_LEFT,
-                end=ft.Alignment.BOTTOM_RIGHT,
-                colors=[palette.hero_card_top, palette.hero_card_bottom],
-            ),
-            border=ft.Border.all(1, palette.card_border),
-            content=ft.Column(
-                spacing=14,
+        hero_card = weather_hero_card(
+            palette,
+            icon_key=cur.icon_key,
+            temperature=format_temp(cur.temperature_c, unit),
+            condition=cur.condition,
+            feels_like=f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
+            header=ft.Column(
+                spacing=2,
                 controls=[
-                    ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        vertical_alignment=ft.CrossAxisAlignment.START,
-                        controls=[
-                            ft.Column(
-                                spacing=2,
-                                expand=True,
-                                controls=[
-                                    ft.Text(
-                                        "CURRENT WEATHER",
-                                        size=11,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=palette.accent,
-                                    ),
-                                    ft.Text(
-                                        loc.name,
-                                        size=24,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=palette.text_primary,
-                                        max_lines=2,
-                                        overflow=ft.TextOverflow.ELLIPSIS,
-                                    ),
-                                    ft.Text(
-                                        spans=location_sub,
-                                        size=12,
-                                        color=palette.text_secondary,
-                                        max_lines=1,
-                                        overflow=ft.TextOverflow.ELLIPSIS,
-                                    ),
-                                ],
-                            ),
-                            ft.Container(
-                                width=68,
-                                height=68,
-                                content=weather_icon(cur.icon_key, palette, size=56),
-                            ),
-                        ],
+                    ft.Text(
+                        "CURRENT WEATHER",
+                        size=11,
+                        weight=ft.FontWeight.BOLD,
+                        color=palette.accent,
                     ),
-                    ft.Row(
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=0,
-                        controls=[
-                            ft.Container(
-                                expand=True,
-                                alignment=ft.Alignment.CENTER_LEFT,
-                                padding=ft.Padding.only(right=18),
-                                content=ft.Text(
-                                    format_temp(cur.temperature_c, unit),
-                                    size=62,
-                                    weight=ft.FontWeight.BOLD,
-                                    color=palette.text_primary,
-                                ),
-                            ),
-                            ft.Container(
-                                width=1,
-                                height=44,
-                                bgcolor=palette.hero_divider,
-                            ),
-                            ft.Container(
-                                expand=True,
-                                padding=ft.Padding.only(left=18),
-                                content=ft.Column(
-                                    spacing=2,
-                                    tight=True,
-                                    controls=[
-                                        ft.Text(
-                                            cur.condition,
-                                            size=18,
-                                            weight=ft.FontWeight.BOLD,
-                                            color=palette.text_primary,
-                                            max_lines=2,
-                                            overflow=ft.TextOverflow.ELLIPSIS,
-                                        ),
-                                        ft.Text(
-                                            f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
-                                            size=13,
-                                            weight=ft.FontWeight.W_500,
-                                            color=palette.text_secondary,
-                                        ),
-                                    ],
-                                ),
-                            ),
-                        ],
+                    ft.Text(
+                        loc.name,
+                        size=24,
+                        weight=ft.FontWeight.BOLD,
+                        color=palette.text_primary,
+                        max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
+                    ft.Text(
+                        spans=location_sub,
+                        size=12,
+                        color=palette.text_secondary,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
                     ),
                 ],
             ),

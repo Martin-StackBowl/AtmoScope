@@ -10,6 +10,103 @@ from models import Location
 from ui.theme import ThemePalette
 
 
+def weather_hero_card(
+    palette: ThemePalette,
+    *,
+    icon_key: str,
+    temperature: str,
+    condition: str,
+    feels_like: str,
+    header: ft.Control | None = None,
+    low_temperature: str | None = None,
+) -> ft.Container:
+    primary_temperature = ft.Text(
+        temperature,
+        size=62 if low_temperature is None else 32,
+        weight=ft.FontWeight.BOLD,
+        color=palette.text_primary,
+    )
+    temperatures: ft.Control = primary_temperature
+    if low_temperature is not None:
+        temperatures = ft.Semantics(
+            label=f"High {temperature}, low {low_temperature}",
+            exclude_semantics=True,
+            content=ft.Row(
+                spacing=8,
+                wrap=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    primary_temperature,
+                    ft.Text(low_temperature, size=22, color=palette.text_secondary),
+                ],
+            ),
+        )
+    return ft.Container(
+        padding=20,
+        border_radius=24,
+        gradient=ft.LinearGradient(
+            begin=ft.Alignment.TOP_LEFT,
+            end=ft.Alignment.BOTTOM_RIGHT,
+            colors=[palette.hero_card_top, palette.hero_card_bottom],
+        ),
+        border=ft.Border.all(1, palette.card_border),
+        content=ft.Column(
+            spacing=14,
+            controls=[
+                ft.Row(
+                    alignment=ft.MainAxisAlignment.END,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=[
+                        *([ft.Container(expand=True, content=header)] if header is not None else []),
+                        ft.Container(
+                            width=68,
+                            height=68,
+                            content=weather_icon(icon_key, palette, size=56),
+                        ),
+                    ],
+                ),
+                ft.Row(
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=0,
+                    controls=[
+                        ft.Container(
+                            expand=True,
+                            alignment=ft.Alignment.CENTER_LEFT,
+                            padding=ft.Padding.only(right=18),
+                            content=temperatures,
+                        ),
+                        ft.Container(width=1, height=44, bgcolor=palette.hero_divider),
+                        ft.Container(
+                            expand=True,
+                            padding=ft.Padding.only(left=18),
+                            content=ft.Column(
+                                spacing=2,
+                                tight=True,
+                                controls=[
+                                    ft.Text(
+                                        condition,
+                                        size=18,
+                                        weight=ft.FontWeight.BOLD,
+                                        color=palette.text_primary,
+                                        max_lines=2,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
+                                    ),
+                                    ft.Text(
+                                        feels_like,
+                                        size=13,
+                                        weight=ft.FontWeight.W_500,
+                                        color=palette.text_secondary,
+                                    ),
+                                ],
+                            ),
+                        ),
+                    ],
+                ),
+            ],
+        ),
+    )
+
+
 def weather_detail_card(
     palette: ThemePalette,
     icon: ft.IconData,

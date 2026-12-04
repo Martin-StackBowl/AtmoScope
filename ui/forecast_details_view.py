@@ -12,7 +12,7 @@ from models import DailyForecastItem, ForecastItem, HourlyForecastItem, WeatherD
 from services.storage import format_temp
 from services.weather_api import uv_category
 from ui.theme import ThemePalette
-from ui.widgets import segmented_control, weather_icon
+from ui.widgets import segmented_control, weather_hero_card, weather_icon
 
 
 def _number(value: float | None, unit: str, decimals: int = 0) -> str:
@@ -293,46 +293,23 @@ def build_forecast_details_view(
         render_hours("weather")
         return surface(heading(title), detail)
 
-    def overview(title: str, subline: str, item: ForecastItem) -> ft.Container:
-        if isinstance(item, HourlyForecastItem):
-            temperature = heading(format_temp(item.temperature_c, unit), 32)
-        else:
-            temperature = ft.Row(
-                spacing=18,
-                controls=[
-                    ft.Column(
-                        spacing=0,
-                        controls=[heading(format_temp(value, unit), 28), secondary(label, 12)],
-                    )
-                    for value, label in [(item.temp_max_c, "High"), (item.temp_min_c, "Low")]
-                ],
-            )
-        return ft.Container(
-            bgcolor=palette.hero_card_bottom,
-            border=ft.Border.all(1, palette.card_border),
-            border_radius=22,
-            padding=18,
-            content=ft.Column(
-                spacing=8,
-                controls=[
-                    heading(title, 20),
-                    ft.Row(
-                        controls=[
-                            ft.Column(
-                                expand=True,
-                                spacing=4,
-                                controls=[temperature, heading(item.condition, 16), secondary(subline)],
-                            ),
-                            ft.Container(
-                                width=54,
-                                height=54,
-                                alignment=ft.Alignment.CENTER,
-                                content=weather_icon(item.icon_key, palette, size=44),
-                            ),
-                        ],
-                    ),
-                ],
-            ),
+    if isinstance(item, HourlyForecastItem):
+        moment = datetime.fromisoformat(item.time_iso)
+        time = _time(item.time_iso)
+        period_label = f"{moment:%A} {moment.day} {moment:%B} · {time}"
+        temperature = format_temp(item.temperature_c, unit)
+        low_temperature = None
+        feels_like = f"Feels like {_temperature(item.apparent_temperature_c, unit)}"
+    else:
+        day = date.fromisoformat(item.date_iso)
+        period_label = f"{day:%A} {day.day} {day:%B}"
+        temperature = format_temp(item.temp_max_c, unit)
+        low_temperature = format_temp(item.temp_min_c, unit)
+        feels_like = (
+            f"Feels like {_temperature(item.apparent_temperature_min_c, unit)} to "
+            f"{_temperature(item.apparent_temperature_max_c, unit)}"
+            if item.apparent_temperature_min_c is not None and item.apparent_temperature_max_c is not None
+            else "Feels-like range unavailable"
         )
 
     top_bar = ft.Row(
@@ -347,22 +324,30 @@ def build_forecast_details_view(
                 tooltip="Back to forecast",
                 on_click=lambda _: on_back(),
             ),
-            ft.Column(
-                expand=True,
-                spacing=2,
-                controls=[heading("Full forecast", 20), secondary(weather.location.name)],
-            ),
+            heading("Forecast", 20),
         ],
     )
-    controls: list[ft.Control] = [top_bar]
+    controls: list[ft.Control] = [
+        top_bar,
+        ft.Column(
+            spacing=2,
+            controls=[heading(weather.location.name, 24), secondary(period_label)],
+        ),
+        weather_hero_card(
+            palette,
+            icon_key=item.icon_key,
+            temperature=temperature,
+            low_temperature=low_temperature,
+            condition=item.condition,
+            feels_like=feels_like,
+        ),
+    ]
     if cached_period:
         controls.append(secondary("Showing the last saved forecast for this period."))
 
     if isinstance(item, HourlyForecastItem):
         if item.apparent_temperature_c is None and item.precipitation_mm is None:
             controls.append(secondary("Refresh the forecast to load any missing details."))
-        moment = datetime.fromisoformat(item.time_iso)
-        time = _time(item.time_iso)
         idx = next(
             (i for i, hour in enumerate(weather.hourly) if hour.time_iso == item.time_iso),
             None,
@@ -382,13 +367,6 @@ def build_forecast_details_view(
 
         controls.extend(
             [
-                overview(
-                    f"{moment:%A} {moment.day} {moment:%B} · {time}",
-                    f"Feels like {_temperature(item.apparent_temperature_c, unit)}"
-                    if item.apparent_temperature_c is not None
-                    else "Feels like unavailable",
-                    item,
-                ),
                 timeline("Around this hour", nearby, item.time_iso),
                 section("Precipitation", precipitation, f"Hour ending at {time}"),
                 section(
@@ -412,7 +390,7 @@ def build_forecast_details_view(
             ]
         )
     else:
-        controls.extend(_daily_sections(weather, item, unit, overview, timeline, section))
+        controls.extend(_daily_sections(weather, item, unit, timeline, section))
 
     controls.append(
         ft.Container(alignment=ft.Alignment.CENTER, content=secondary("Powered by Open-Meteo", 12))
@@ -430,7 +408,6 @@ def _daily_sections(
     weather: WeatherData,
     item: DailyForecastItem,
     unit: str,
-    overview: Callable[[str, str, ForecastItem], ft.Container],
     timeline: Callable[[str, list[HourlyForecastItem]], ft.Container],
     section: Callable[[str, list[tuple[str, str]]], ft.Container],
 ) -> list[ft.Control]:
@@ -457,14 +434,7 @@ def _daily_sections(
         key=lambda hour: hour.visibility_m,
         default=None,
     )
-    feels_like = (
-        f"Feels like {_temperature(item.apparent_temperature_min_c, unit)} to "
-        f"{_temperature(item.apparent_temperature_max_c, unit)}"
-        if item.apparent_temperature_min_c is not None and item.apparent_temperature_max_c is not None
-        else "Feels-like range unavailable"
-    )
-    title = f"Today · {day.day} {day:%B}" if today else f"{day:%A} {day.day} {day:%B}"
-    panels = [overview(title, feels_like, item)]
+    panels: list[ft.Control] = []
     by_part = _day_parts(outlook, unit)
     if by_part:
         panels.append(section("By time of day", by_part))
