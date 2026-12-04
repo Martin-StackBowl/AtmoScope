@@ -166,6 +166,15 @@ def build_forecast_details_view(
         modes = [("weather", "Rain"), ("wind", "Wind"), ("comfort", "Comfort"), ("sky", "Sky")]
         detail = ft.Container()
 
+        def card_label(value: str) -> ft.Text:
+            return ft.Text(
+                value,
+                size=13,
+                weight=ft.FontWeight.W_500,
+                color=palette.text_secondary,
+                text_align=ft.TextAlign.CENTER,
+            )
+
         def readings(hour: HourlyForecastItem, mode: str) -> list[tuple[str, str]]:
             if mode == "wind":
                 return [
@@ -203,14 +212,14 @@ def build_forecast_details_view(
                     ft.Column(
                         spacing=0,
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[secondary(label, 10), heading(value if value != "Unavailable" else "—", 12)],
+                        controls=[card_label(label), heading(value if value != "Unavailable" else "—", 14)],
                     )
                     for label, value in metrics
                 ]
                 metric_labels = [f"{label} {value}" for label, value in metrics]
                 if mode == "weather":
                     rain_interval = _hour_range(datetime.fromisoformat(hour.time_iso))
-                    values.insert(0, secondary(rain_interval, 10))
+                    values.insert(0, card_label(rain_interval))
                     metric_labels.insert(0, f"Precipitation from {rain_interval}")
                 tiles.append(
                     ft.Semantics(
@@ -222,20 +231,23 @@ def build_forecast_details_view(
                         exclude_semantics=True,
                         container=True,
                         content=ft.Container(
-                            width=82,
-                            padding=ft.Padding.symmetric(horizontal=4, vertical=9),
+                            width=94,
+                            padding=ft.Padding.symmetric(horizontal=8, vertical=12),
                             border_radius=14,
+                            border=ft.Border.all(
+                                1, palette.hero_divider if is_selected else palette.card_border
+                            ),
                             bgcolor=palette.header_button_bg if is_selected else palette.bg_top,
                             content=ft.Column(
-                                spacing=5,
+                                spacing=6,
                                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
-                                    heading(time, 12),
+                                    heading(time, 13),
                                     ft.Container(
-                                        width=28,
-                                        height=28,
+                                        width=33,
+                                        height=33,
                                         alignment=ft.Alignment.CENTER,
-                                        content=weather_icon(hour.icon_key, palette, size=22),
+                                        content=weather_icon(hour.icon_key, palette, size=27),
                                     ),
                                     heading(temperature, 16),
                                     *values,
@@ -251,7 +263,14 @@ def build_forecast_details_view(
                 palette=palette,
                 height=36,
             )]
-            controls.append(ft.Row(spacing=8, scroll=ft.ScrollMode.AUTO, controls=tiles))
+            controls.append(
+                ft.Row(
+                    spacing=6,
+                    scroll=ft.ScrollMode.AUTO,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=tiles,
+                )
+            )
             detail.content = ft.Column(spacing=8, controls=controls)
 
         def change_mode(mode: str) -> None:
