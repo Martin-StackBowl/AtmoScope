@@ -216,17 +216,12 @@ def build_forecast_details_view(
                     )
                     for label, value in metrics
                 ]
-                metric_labels = [f"{label} {value}" for label, value in metrics]
-                if mode == "weather":
-                    rain_interval = _hour_range(datetime.fromisoformat(hour.time_iso))
-                    values.insert(0, card_label(rain_interval))
-                    metric_labels.insert(0, f"Precipitation from {rain_interval}")
                 tiles.append(
                     ft.Semantics(
                         selected=is_selected,
                         label=", ".join([
                             time, hour.condition, f"Temperature {temperature}",
-                            *metric_labels,
+                            *(f"{label} {value}" for label, value in metrics),
                         ]),
                         exclude_semantics=True,
                         container=True,
