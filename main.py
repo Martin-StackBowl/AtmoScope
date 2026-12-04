@@ -31,6 +31,7 @@ class AtmoScopeApp:
         self.is_loading: bool = self.weather is None
         self.error_message: Optional[str] = None
         self._search_bar: Optional[ft.SearchBar] = None
+        self._cleared_recents: Optional[list[Location]] = None
         self._search_request = 0
         self._weather_request = 0
         self._manual_refresh_trigger: Literal["button", "gesture"] | None = None
@@ -153,6 +154,8 @@ class AtmoScopeApp:
         hint = "Search for a location"
 
         async def open_search(_: ft.ControlEvent) -> None:
+            bar.value = ""
+            self._queue_search(bar)
             await bar.open_view()
 
         async def back(_: ft.ControlEvent) -> None:
@@ -306,7 +309,7 @@ class AtmoScopeApp:
             clear_button = bar.view_trailing[0]
             clear_button.opacity = 1 if bar.value else 0
             clear_button.disabled = not bar.value
-        bar.controls = []
+        bar.controls = self._recent_search_controls(bar) if not query else []
         self.page.update(bar)
         if len(query) >= 2:
             self.page.run_task(self._search_task, bar, query, self._search_request, delay)
@@ -352,6 +355,66 @@ class AtmoScopeApp:
         if request != self._search_request or bar is not self._search_bar:
             return
 
+        content = (
+            self._search_location_list(bar, results)
+            if results else ft.Text(message, color=ft.Colors.ON_SURFACE_VARIANT)
+        )
+        bar.controls = [self._search_suggestion_content(content)]
+        self.page.update(bar)
+
+    def _recent_search_controls(self, bar: ft.SearchBar) -> list[ft.Control]:
+        if self._cleared_recents is not None:
+            cleared = self._cleared_recents
+
+            async def undo(_: ft.ControlEvent) -> None:
+                if self._cleared_recents is cleared and bar is self._search_bar:
+                    self.settings.recent_locations = cleared
+                    self._cleared_recents = None
+                    save_state(self.settings, self.weather)
+                    self._queue_search(bar)
+
+            return [
+                self._search_suggestion_content(ft.Row(
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    controls=[ft.Text("Recents cleared"), ft.TextButton("Undo", on_click=undo)],
+                ))
+            ]
+
+        recents = self.settings.recent_locations
+        if not recents:
+            return []
+
+        async def clear(_: ft.ControlEvent) -> None:
+            if bar is not self._search_bar or self.settings.recent_locations is not recents:
+                return
+            self._cleared_recents = recents
+            self.settings.recent_locations = []
+            save_state(self.settings, self.weather)
+            self._queue_search(bar)
+            self.page.run_task(self._expire_recents_undo, recents)
+
+        return [self._search_suggestion_content(ft.Column(controls=[
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                controls=[
+                    ft.Text("Recents", weight=ft.FontWeight.W_600),
+                    ft.TextButton("Clear", on_click=clear),
+                ],
+            ),
+            self._search_location_list(bar, recents),
+        ]))]
+
+    async def _expire_recents_undo(self, cleared: list[Location]) -> None:
+        await asyncio.sleep(5)
+        if self._cleared_recents is cleared:
+            self._cleared_recents = None
+            bar = self._search_bar
+            if bar is not None and not (bar.value or "").strip():
+                self._queue_search(bar)
+
+    def _search_location_list(self, bar: ft.SearchBar, locations: list[Location]) -> ft.Container:
+        request = self._search_request
+
         async def select(_: ft.ControlEvent, location: Location) -> None:
             if request != self._search_request or bar is not self._search_bar:
                 return
@@ -381,30 +444,25 @@ class AtmoScopeApp:
                 ),
                 on_click=bind_selection(location),
             )
-            for location in results
+            for location in locations
         ]
-        if rows:
-            card_contents: list[ft.Control] = []
-            for row in rows:
-                if card_contents:
-                    card_contents.append(
-                        ft.Container(
-                            padding=ft.Padding.symmetric(horizontal=16),
-                            content=ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT),
-                        )
+        card_contents: list[ft.Control] = []
+        for row in rows:
+            if card_contents:
+                card_contents.append(
+                    ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=16),
+                        content=ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT),
                     )
-                card_contents.append(row)
-            content = ft.Container(
-                bgcolor=ft.Colors.SURFACE_CONTAINER,
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                border_radius=24,
-                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                content=ft.Column(spacing=0, controls=card_contents),
-            )
-        else:
-            content = ft.Text(message, color=ft.Colors.ON_SURFACE_VARIANT)
-        bar.controls = [self._search_suggestion_content(content)]
-        self.page.update(bar)
+                )
+            card_contents.append(row)
+        return ft.Container(
+            bgcolor=ft.Colors.SURFACE_CONTAINER,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=24,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            content=ft.Column(spacing=0, controls=card_contents),
+        )
 
     def _search_suggestion_content(self, content: ft.Control) -> ft.SafeArea:
         return ft.SafeArea(
@@ -423,6 +481,8 @@ class AtmoScopeApp:
             self.weather = fresh
             self.error_message = None
             self.is_loading = False
+            self._cleared_recents = None
+            self.settings.remember_location(fresh.location)
             save_state(self.settings, self.weather)
             self.render()
         except NetworkError as exc:
