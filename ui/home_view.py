@@ -457,13 +457,13 @@ def build_home_view(
                     controls=[
                         _detail_card(
                             ft.Icons.WATER_DROP_OUTLINED,
-                            palette.accent,
+                            palette.cloud,
                             "Humidity",
                             f"{cur.humidity}%",
                         ),
                         _detail_card(
                             ft.Icons.AIR_ROUNDED,
-                            palette.accent,
+                            palette.cloud,
                             "Wind",
                             f"{round(cur.wind_speed_kmh)} km/h",
                         ),
