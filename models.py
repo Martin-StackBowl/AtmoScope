@@ -168,6 +168,14 @@ class AppSettings:
 
     appearance: str = "system"  # "light" | "dark" | "system"
     unit: str = "C"  # "C" | "F"
+    recent_locations: list[Location] = field(default_factory=list)
+
+    def remember_location(self, location: Location) -> None:
+        coordinates = (location.latitude, location.longitude)
+        self.recent_locations = [location] + [
+            recent for recent in self.recent_locations
+            if (recent.latitude, recent.longitude) != coordinates
+        ][:4]
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -180,4 +188,13 @@ class AppSettings:
         unit = str(data.get("unit", "C")).upper()
         if unit not in {"C", "F"}:
             unit = "C"
-        return cls(appearance=appearance, unit=unit)
+        settings = cls(appearance=appearance, unit=unit)
+        recents = data.get("recent_locations")
+        if isinstance(recents, list):
+            for entry in reversed(recents):
+                if isinstance(entry, dict):
+                    try:
+                        settings.remember_location(Location.from_dict(entry))
+                    except (KeyError, TypeError, ValueError):
+                        continue
+        return settings
