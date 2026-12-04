@@ -370,7 +370,12 @@ def build_home_view(
                                 if item.hour_label == "Now"
                                 else palette.text_secondary,
                             ),
-                            weather_icon(item.icon_key, palette, size=30),
+                            ft.Container(
+                                width=33,
+                                height=33,
+                                alignment=ft.Alignment.CENTER,
+                                content=weather_icon(item.icon_key, palette, size=30),
+                            ),
                             ft.Text(
                                 format_temp(item.temperature_c, unit),
                                 size=17,
