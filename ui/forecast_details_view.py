@@ -181,7 +181,6 @@ def build_forecast_details_view(
                     ("UV", _number(hour.uv_index, "", 1)),
                 ]
             return [
-                ("Temperature", format_temp(hour.temperature_c, unit)),
                 ("Precip. chance", _number(hour.precipitation_probability, "%")),
                 ("Amount", _number(hour.precipitation_mm, " mm", 1)),
             ]
@@ -193,6 +192,7 @@ def build_forecast_details_view(
                 if selected and hour.time_iso[:10] != selected[:10]:
                     time = f"{date.fromisoformat(hour.time_iso[:10]):%a} {time}"
                 is_selected = hour.time_iso == selected
+                temperature = format_temp(hour.temperature_c, unit)
                 metrics = readings(hour, mode)
                 values = [
                     ft.Column(
@@ -205,7 +205,10 @@ def build_forecast_details_view(
                 tiles.append(
                     ft.Semantics(
                         selected=is_selected,
-                        label=", ".join([time, hour.condition, *(f"{label} {value}" for label, value in metrics)]),
+                        label=", ".join([
+                            time, hour.condition, f"Temperature {temperature}",
+                            *(f"{label} {value}" for label, value in metrics),
+                        ]),
                         exclude_semantics=True,
                         container=True,
                         content=ft.Container(
@@ -224,6 +227,7 @@ def build_forecast_details_view(
                                         alignment=ft.Alignment.CENTER,
                                         content=weather_icon(hour.icon_key, palette, size=22),
                                     ),
+                                    heading(temperature, 16),
                                     *values,
                                 ],
                             ),
