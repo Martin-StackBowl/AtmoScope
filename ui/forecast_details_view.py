@@ -29,6 +29,11 @@ def _time(timestamp: str | None) -> str:
     return timestamp[11:16] if timestamp else "Unavailable"
 
 
+def _hour_range(end: datetime) -> str:
+    start = end - timedelta(hours=1)
+    return f"{start:%H:%M}–{end:%H:%M}"
+
+
 def _direction(degrees: float | None) -> str:
     if degrees is None:
         return "Unavailable"
@@ -164,8 +169,8 @@ def build_forecast_details_view(
         def readings(hour: HourlyForecastItem, mode: str) -> list[tuple[str, str]]:
             if mode == "wind":
                 return [
-                    ("Wind", _number(hour.wind_speed_kmh, " km/h")),
-                    ("Gusts", _number(hour.wind_gusts_kmh, " km/h")),
+                    ("Wind speed", _number(hour.wind_speed_kmh, " km/h")),
+                    ("Peak gust", _number(hour.wind_gusts_kmh, " km/h")),
                     ("Direction", _direction(hour.wind_direction_deg)),
                 ]
             if mode == "comfort":
@@ -202,12 +207,17 @@ def build_forecast_details_view(
                     )
                     for label, value in metrics
                 ]
+                metric_labels = [f"{label} {value}" for label, value in metrics]
+                if mode == "weather":
+                    rain_interval = _hour_range(datetime.fromisoformat(hour.time_iso))
+                    values.insert(0, secondary(rain_interval, 10))
+                    metric_labels.insert(0, f"Precipitation from {rain_interval}")
                 tiles.append(
                     ft.Semantics(
                         selected=is_selected,
                         label=", ".join([
                             time, hour.condition, f"Temperature {temperature}",
-                            *(f"{label} {value}" for label, value in metrics),
+                            *metric_labels,
                         ]),
                         exclude_semantics=True,
                         container=True,
@@ -241,9 +251,6 @@ def build_forecast_details_view(
                 palette=palette,
                 height=36,
             )]
-            if mode in ("weather", "wind"):
-                interval = "Precipitation" if mode == "weather" else "Gusts"
-                controls.append(secondary(f"{interval} values cover the hour ending at each time."))
             controls.append(ft.Row(spacing=8, scroll=ft.ScrollMode.AUTO, controls=tiles))
             detail.content = ft.Column(spacing=8, controls=controls)
 
@@ -356,7 +363,7 @@ def build_forecast_details_view(
                     "Wind",
                     [
                         ("Wind speed", _number(item.wind_speed_kmh, " km/h")),
-                        ("Gusts", _number(item.wind_gusts_kmh, " km/h")),
+                        (f"Peak gust · {_hour_range(moment)}", _number(item.wind_gusts_kmh, " km/h")),
                         ("Direction", _direction(item.wind_direction_deg)),
                     ],
                 ),
