@@ -160,24 +160,61 @@ def build_forecast_view(
             ],
         )
 
-    def rain_chance_cell(chance: float | None) -> ft.Container:
-        cell = ft.Container(width=46, alignment=ft.Alignment.CENTER_RIGHT)
-        if chance is not None:
-            cell.content = ft.Row(
-                tight=True,
-                spacing=2,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=12, color=palette.accent),
-                    ft.Text(
-                        f"{chance:.0f}%",
-                        size=12,
-                        weight=ft.FontWeight.W_500,
-                        color=palette.text_secondary,
-                    ),
-                ],
+    rain_icon_width = 14
+    rain_value_width = 38
+    weather_icon_width = 30
+    temperature_width = 46
+
+    def row_readings(
+        icon_key: str,
+        rain_chance: float | None,
+        temperature: str,
+        low_temperature: str | None = None,
+    ) -> ft.Row:
+        chance_icon = None
+        chance_text = None
+        if rain_chance is not None:
+            chance_icon = ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=12, color=palette.accent)
+            chance_text = ft.Text(
+                f"{rain_chance:.0f}%",
+                size=12,
+                weight=ft.FontWeight.W_500,
+                color=palette.text_secondary,
+                no_wrap=True,
             )
-        return cell
+        cells: list[ft.Control] = [
+            ft.Container(width=rain_icon_width, alignment=ft.Alignment.CENTER, content=chance_icon),
+            ft.Container(width=rain_value_width, alignment=ft.Alignment.CENTER, content=chance_text),
+            ft.Container(
+                width=weather_icon_width,
+                height=34,
+                alignment=ft.Alignment.CENTER,
+                content=weather_icon(icon_key, palette, size=28),
+            ),
+            ft.Container(
+                width=temperature_width,
+                alignment=ft.Alignment.CENTER,
+                content=ft.Text(
+                    temperature,
+                    size=19 if low_temperature is None else 17,
+                    weight=ft.FontWeight.BOLD,
+                    color=palette.text_primary,
+                    no_wrap=True,
+                ),
+            ),
+        ]
+        if low_temperature is not None:
+            cells.append(ft.Container(
+                width=temperature_width,
+                alignment=ft.Alignment.CENTER,
+                content=ft.Text(
+                    low_temperature,
+                    size=15,
+                    color=palette.text_secondary,
+                    no_wrap=True,
+                ),
+            ))
+        return ft.Row(spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=cells)
 
     def selectable_row(
         item: ForecastItem,
@@ -330,28 +367,10 @@ def build_forecast_view(
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
                             row_summary(time_display, item.condition),
-                            ft.Row(
-                                spacing=6,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    rain_chance_cell(rain_chance),
-                                    ft.Container(
-                                        width=34,
-                                        height=34,
-                                        alignment=ft.Alignment.CENTER,
-                                        content=weather_icon(item.icon_key, palette, size=28),
-                                    ),
-                                    ft.Container(
-                                        width=46,
-                                        alignment=ft.Alignment.CENTER_RIGHT,
-                                        content=ft.Text(
-                                            format_temp(item.temperature_c, unit),
-                                            size=19,
-                                            weight=ft.FontWeight.BOLD,
-                                            color=palette.text_primary,
-                                        ),
-                                    ),
-                                ],
+                            row_readings(
+                                item.icon_key,
+                                rain_chance,
+                                format_temp(item.temperature_c, unit),
                             ),
                         ],
                     ),
@@ -389,43 +408,11 @@ def build_forecast_view(
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
                             row_summary(item.day_label, item.condition),
-                            ft.Row(
-                                spacing=4,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    rain_chance_cell(rain_chance),
-                                    ft.Container(
-                                        width=34,
-                                        height=34,
-                                        alignment=ft.Alignment.CENTER,
-                                        content=weather_icon(item.icon_key, palette, size=28),
-                                    ),
-                                    ft.Row(
-                                        spacing=4,
-                                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                        controls=[
-                                            ft.Container(
-                                                width=38,
-                                                alignment=ft.Alignment.CENTER_RIGHT,
-                                                content=ft.Text(
-                                                    format_temp(item.temp_max_c, unit),
-                                                    size=17,
-                                                    weight=ft.FontWeight.BOLD,
-                                                    color=palette.text_primary,
-                                                ),
-                                            ),
-                                            ft.Container(
-                                                width=32,
-                                                alignment=ft.Alignment.CENTER_RIGHT,
-                                                content=ft.Text(
-                                                    format_temp(item.temp_min_c, unit),
-                                                    size=15,
-                                                    color=palette.text_secondary,
-                                                ),
-                                            ),
-                                        ],
-                                    ),
-                                ],
+                            row_readings(
+                                item.icon_key,
+                                rain_chance,
+                                format_temp(item.temp_max_c, unit),
+                                format_temp(item.temp_min_c, unit),
                             ),
                         ],
                     ),
