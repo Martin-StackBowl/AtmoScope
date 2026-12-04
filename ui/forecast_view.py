@@ -1,4 +1,4 @@
-"""Forecast screen UI (Hourly and 7-day views) for AtmoScope."""
+"""Forecast screen UI (Today and 7-day views) for AtmoScope."""
 
 from __future__ import annotations
 
@@ -254,7 +254,7 @@ def build_forecast_view(
     )
 
     tab_toggle = segmented_control(
-        options=[("hourly", "Hourly"), ("daily", "7 days")],
+        options=[("hourly", "Today"), ("daily", "7 days")],
         selected_value=selected_tab,
         on_select=on_tab_change,
         palette=palette,
@@ -269,13 +269,20 @@ def build_forecast_view(
             weight=ft.FontWeight.BOLD,
             color=palette.text_primary,
         )
-        hourly_list = weather.upcoming_hourly[1:13]
-        for idx, item in enumerate(hourly_list):
-            time_display = (
-                f"{item.time_iso.split('T')[-1][:5]} · Now"
-                if item.hour_label == "Now" and "T" in item.time_iso
-                else item.hour_label
+        hourly_list = weather.remaining_today
+        if not hourly_list:
+            rows.append(
+                ft.Container(
+                    padding=ft.Padding.all(18),
+                    content=ft.Text(
+                        "No remaining hourly forecasts today.",
+                        size=13,
+                        color=palette.text_secondary,
+                    ),
+                )
             )
+        for idx, item in enumerate(hourly_list):
+            time_display = item.hour_label
             rows.append(
                 selectable_row(
                     item,

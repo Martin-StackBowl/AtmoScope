@@ -178,9 +178,16 @@ class WeatherData:
     current_hour_index: int = 0
 
     @property
-    def upcoming_hourly(self) -> list[HourlyForecastItem]:
-        """The current slot and up to 23 following hours for the short lists."""
-        return self.hourly[self.current_hour_index : self.current_hour_index + 24]
+    def remaining_today(self) -> list[HourlyForecastItem]:
+        """Slots after the current one on the same local forecast date."""
+        if self.current_hour_index >= len(self.hourly):
+            return []
+        local_date = self.hourly[self.current_hour_index].time_iso[:10]
+        return [
+            hour
+            for hour in self.hourly[self.current_hour_index + 1 :]
+            if hour.time_iso[:10] == local_date
+        ]
 
     def to_dict(self) -> dict[str, Any]:
         return {

@@ -535,6 +535,7 @@ class AtmoScopeApp:
     def _go_forecast(self) -> None:
         if self.weather is None:
             return
+        self.forecast_tab = "hourly"
         self._open_screen("/forecast")
 
     def _go_forecast_details(self, weather: WeatherData, item: ForecastItem) -> None:

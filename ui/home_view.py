@@ -352,7 +352,7 @@ def build_home_view(
         )
 
         hourly_cards: list[ft.Control] = []
-        for item in weather.upcoming_hourly[1:5]:
+        for item in weather.remaining_today[:4]:
             hourly_cards.append(
                 ft.Container(
                     expand=True,
@@ -370,9 +370,7 @@ def build_home_view(
                                 item.hour_label,
                                 size=12,
                                 weight=ft.FontWeight.W_600,
-                                color=palette.accent
-                                if item.hour_label == "Now"
-                                else palette.text_secondary,
+                                color=palette.text_secondary,
                             ),
                             ft.Container(
                                 width=33,
@@ -389,6 +387,16 @@ def build_home_view(
                         ],
                     ),
                 )
+            )
+
+        if hourly_cards:
+            hourly_cards.extend(ft.Container(expand=True) for _ in range(4 - len(hourly_cards)))
+            today_preview = ft.Row(spacing=10, controls=hourly_cards)
+        else:
+            today_preview = ft.Text(
+                "No remaining hourly forecasts today.",
+                size=13,
+                color=palette.text_secondary,
             )
 
         # Weather details 2x2 grid
@@ -446,7 +454,7 @@ def build_home_view(
             [
                 hero_card,
                 today_header,
-                ft.Row(spacing=10, controls=hourly_cards),
+                today_preview,
                 details_section,
                 ft.Container(
                     padding=ft.Padding.only(top=4, bottom=12),
