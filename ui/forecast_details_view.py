@@ -186,7 +186,7 @@ def build_forecast_details_view(
                     ("UV", _number(hour.uv_index, "", 1)),
                 ]
             return [
-                ("Precip. chance", _number(hour.precipitation_probability, "%")),
+                ("Chance", _number(hour.precipitation_probability, "%")),
                 ("Amount", _number(hour.precipitation_mm, " mm", 1)),
             ]
 
