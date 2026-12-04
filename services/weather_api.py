@@ -191,6 +191,8 @@ async def fetch_weather(location: Location) -> WeatherData:
                 "temperature_2m",
                 "weather_code",
                 "precipitation_probability",
+                "wind_speed_10m",
+                "relative_humidity_2m",
                 "visibility",
                 "uv_index",
                 "is_day",
@@ -205,6 +207,8 @@ async def fetch_weather(location: Location) -> WeatherData:
                 "sunset",
                 "uv_index_max",
                 "precipitation_probability_max",
+                "wind_speed_10m_max",
+                "relative_humidity_2m_mean",
             ]
         ),
     }
@@ -226,6 +230,13 @@ async def fetch_weather(location: Location) -> WeatherData:
         raise NetworkError("Could not refresh weather data.") from exc
 
     return _parse_weather_payload(location, payload)
+
+
+def _forecast_value(
+    series: dict[str, Any], field: str, index: int
+) -> int | float | None:
+    values = series.get(field) or []
+    return values[index] if index < len(values) else None
 
 
 def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> WeatherData:
@@ -314,6 +325,10 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
                 condition=h_cond,
                 icon_key=h_icon,
                 is_day=h_is_day,
+                precipitation_probability=_forecast_value(hourly_raw, "precipitation_probability", i),
+                uv_index=_forecast_value(hourly_raw, "uv_index", i),
+                wind_speed_kmh=_forecast_value(hourly_raw, "wind_speed_10m", i),
+                humidity=_forecast_value(hourly_raw, "relative_humidity_2m", i),
             )
         )
 
@@ -340,6 +355,10 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
                 weather_code=d_code,
                 condition=d_cond,
                 icon_key=d_icon,
+                precipitation_probability_max=_forecast_value(daily_raw, "precipitation_probability_max", i),
+                uv_index_max=_forecast_value(daily_raw, "uv_index_max", i),
+                wind_speed_max_kmh=_forecast_value(daily_raw, "wind_speed_10m_max", i),
+                humidity_mean=_forecast_value(daily_raw, "relative_humidity_2m_mean", i),
             )
         )
 

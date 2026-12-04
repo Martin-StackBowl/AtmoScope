@@ -10,6 +10,38 @@ from models import Location
 from ui.theme import ThemePalette
 
 
+def weather_detail_card(
+    palette: ThemePalette,
+    icon: ft.IconData,
+    icon_color: str,
+    label: str,
+    value: str,
+    caption: str | None = None,
+) -> ft.Container:
+    details = [
+        ft.Text(label, size=11, weight=ft.FontWeight.W_500, color=palette.text_secondary),
+        ft.Text(value, size=14, weight=ft.FontWeight.BOLD, color=palette.text_primary),
+    ]
+    if caption is not None:
+        details.append(ft.Text(caption, size=11, color=palette.text_secondary))
+
+    return ft.Container(
+        expand=True,
+        padding=ft.Padding.symmetric(horizontal=14, vertical=12),
+        border_radius=18,
+        bgcolor=palette.card_bg,
+        border=ft.Border.all(1, palette.card_border),
+        content=ft.Row(
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(icon, color=icon_color, size=22),
+                ft.Column(spacing=1, expand=True, controls=details),
+            ],
+        ),
+    )
+
+
 def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.Control:
     """Render a weather icon — M3 glyphs for single-colour conditions,
     SVG assets for multi-colour composites."""

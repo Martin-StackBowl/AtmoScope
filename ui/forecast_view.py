@@ -2,14 +2,124 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Awaitable, Callable
 
 import flet as ft
 
-from models import AppSettings, WeatherData
+from models import AppSettings, DailyForecastItem, HourlyForecastItem, WeatherData
 from services.storage import format_temp
 from ui.theme import ThemePalette
-from ui.widgets import segmented_control, weather_icon
+from ui.widgets import segmented_control, weather_detail_card, weather_icon
+
+
+def _forecast_quick_view(
+    item: HourlyForecastItem | DailyForecastItem,
+    palette: ThemePalette,
+    on_dismiss: Callable[[], Awaitable[None]],
+) -> ft.BottomSheet:
+    if isinstance(item, HourlyForecastItem):
+        moment = datetime.fromisoformat(item.time_iso)
+        hour = moment.strftime("%H:%M")
+        title = f"{moment:%a} {moment.day} {moment:%b} · {hour}"
+        rain, uv, wind, humidity = (
+            item.precipitation_probability,
+            item.uv_index,
+            item.wind_speed_kmh,
+            item.humidity,
+        )
+        rain_caption = f"Hour to {hour}"
+        uv_caption = wind_caption = humidity_caption = f"At {hour}"
+    else:
+        day = date.fromisoformat(item.date_iso)
+        title = f"{day:%A} {day.day} {day:%B}"
+        if item.day_label == "Today":
+            title = f"Today · {day.day} {day:%B}"
+        rain, uv, wind, humidity = (
+            item.precipitation_probability_max,
+            item.uv_index_max,
+            item.wind_speed_max_kmh,
+            item.humidity_mean,
+        )
+        rain_caption = "Peak hourly"
+        uv_caption = wind_caption = "Daily peak"
+        humidity_caption = "Daily average"
+
+    def card(
+        icon: ft.IconData, label: str, value: str | None, caption: str, color: str
+    ) -> ft.Semantics:
+        label_details = f"{value}, {caption}" if value is not None else "Unavailable"
+        return ft.Semantics(
+            expand=True,
+            container=True,
+            label=f"{label}, {label_details}",
+            exclude_semantics=True,
+            content=weather_detail_card(
+                palette, icon, color, label, value or "—", caption if value else "Unavailable"
+            ),
+        )
+
+    return ft.BottomSheet(
+        bgcolor=palette.bg_top,
+        draggable=True,
+        show_drag_handle=True,
+        scrollable=True,
+        on_dismiss=on_dismiss,
+        content=ft.SafeArea(
+            avoid_intrusions_top=False,
+            content=ft.Column(
+                tight=True,
+                spacing=10,
+                controls=[
+                    ft.Text(
+                        title,
+                        size=20,
+                        weight=ft.FontWeight.BOLD,
+                        color=palette.text_primary,
+                    ),
+                    ft.Row(
+                        spacing=10,
+                        controls=[
+                            card(
+                                ft.Icons.WB_SUNNY_OUTLINED,
+                                "UV index",
+                                f"{uv:g}" if uv is not None else None,
+                                uv_caption,
+                                palette.sun,
+                            ),
+                            card(
+                                ft.Icons.WATER_DROP_ROUNDED,
+                                "Rain chance",
+                                f"{rain:.0f}%" if rain is not None else None,
+                                rain_caption,
+                                palette.cloud,
+                            ),
+                        ],
+                    ),
+                    ft.Row(
+                        spacing=10,
+                        controls=[
+                            card(
+                                ft.Icons.WATER_DROP_OUTLINED,
+                                "Humidity",
+                                f"{humidity:.0f}%" if humidity is not None else None,
+                                humidity_caption,
+                                palette.cloud,
+                            ),
+                            card(
+                                ft.Icons.AIR_ROUNDED,
+                                "Wind",
+                                f"{wind:.0f} km/h" if wind is not None else None,
+                                wind_caption,
+                                palette.cloud,
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+            minimum_padding=ft.Padding.only(left=16, right=16, bottom=16),
+        ),
+    )
 
 
 def build_forecast_view(
@@ -24,6 +134,52 @@ def build_forecast_view(
 ) -> ft.Control:
     """Build the scrollable, pull-to-refresh Forecast screen."""
     unit = settings.unit
+    active_row: ft.Container | None = None
+
+    def selectable_row(
+        item: HourlyForecastItem | DailyForecastItem,
+        content: ft.Row,
+        description: str,
+        is_today: bool = False,
+    ) -> ft.Semantics:
+        idle_color = palette.highlight_row_bg if is_today else ft.Colors.TRANSPARENT
+
+        async def select(event: ft.ControlEvent) -> None:
+            nonlocal active_row
+            if active_row is not None:
+                return
+            page = event.page
+
+            async def dismiss() -> None:
+                nonlocal active_row
+                active_row = None
+                row.bgcolor = idle_color
+                accessible_row.selected = False
+                page.update()
+
+            active_row = row
+            row.bgcolor = palette.header_button_bg if is_today else palette.highlight_row_bg
+            accessible_row.selected = True
+            accessible_row.update()
+            page.show_dialog(_forecast_quick_view(item, palette, dismiss))
+
+        row = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=18, vertical=14),
+            border_radius=18,
+            bgcolor=idle_color,
+            ink=True,
+            on_click=select,
+            content=content,
+        )
+        accessible_row = ft.Semantics(
+            content=row,
+            button=True,
+            selected=False,
+            label=description,
+            exclude_semantics=True,
+            on_tap=select,
+        )
+        return accessible_row
 
     top_bar = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -104,8 +260,9 @@ def build_forecast_view(
                 else item.hour_label
             )
             rows.append(
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=18, vertical=14),
+                selectable_row(
+                    item,
+                    description=f"{time_display}, {item.condition}, {format_temp(item.temperature_c, unit)}",
                     content=ft.Row(
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -169,10 +326,13 @@ def build_forecast_view(
         for idx, item in enumerate(weather.daily):
             is_today = idx == 0
             rows.append(
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=18, vertical=14),
-                    border_radius=18 if is_today else 0,
-                    bgcolor=palette.highlight_row_bg if is_today else ft.Colors.TRANSPARENT,
+                selectable_row(
+                    item,
+                    is_today=is_today,
+                    description=(
+                        f"{item.day_label}, {item.condition}, "
+                        f"high {format_temp(item.temp_max_c, unit)}, low {format_temp(item.temp_min_c, unit)}"
+                    ),
                     content=ft.Row(
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,

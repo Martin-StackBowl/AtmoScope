@@ -87,6 +87,10 @@ class HourlyForecastItem:
     condition: str
     icon_key: str
     is_day: bool = True
+    precipitation_probability: float | None = None
+    uv_index: float | None = None
+    wind_speed_kmh: float | None = None
+    humidity: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -101,6 +105,10 @@ class HourlyForecastItem:
             condition=str(data["condition"]),
             icon_key=str(data["icon_key"]),
             is_day=bool(data.get("is_day", True)),
+            precipitation_probability=data.get("precipitation_probability"),
+            uv_index=data.get("uv_index"),
+            wind_speed_kmh=data.get("wind_speed_kmh"),
+            humidity=data.get("humidity"),
         )
 
 
@@ -115,6 +123,10 @@ class DailyForecastItem:
     weather_code: int
     condition: str
     icon_key: str
+    precipitation_probability_max: float | None = None
+    uv_index_max: float | None = None
+    wind_speed_max_kmh: float | None = None
+    humidity_mean: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -129,6 +141,10 @@ class DailyForecastItem:
             weather_code=int(data["weather_code"]),
             condition=str(data["condition"]),
             icon_key=str(data["icon_key"]),
+            precipitation_probability_max=data.get("precipitation_probability_max"),
+            uv_index_max=data.get("uv_index_max"),
+            wind_speed_max_kmh=data.get("wind_speed_max_kmh"),
+            humidity_mean=data.get("humidity_mean"),
         )
 
 

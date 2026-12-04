@@ -10,7 +10,7 @@ import flet as ft
 from models import AppSettings, WeatherData
 from services.storage import format_temp
 from ui.theme import ThemePalette
-from ui.widgets import app_logo, weather_icon
+from ui.widgets import app_logo, weather_detail_card, weather_icon
 
 
 def _greeting_text() -> str:
@@ -392,40 +392,6 @@ def build_home_view(
             )
 
         # Weather details 2x2 grid
-        def _detail_card(icon: ft.IconData, icon_color: str, label: str, value: str) -> ft.Control:
-            return ft.Container(
-                expand=True,
-                padding=ft.Padding.symmetric(horizontal=14, vertical=12),
-                border_radius=18,
-                bgcolor=palette.card_bg,
-                border=ft.Border.all(1, palette.card_border),
-                content=ft.Row(
-                    spacing=10,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    controls=[
-                        ft.Icon(icon, color=icon_color, size=22),
-                        ft.Column(
-                            spacing=1,
-                            expand=True,
-                            controls=[
-                                ft.Text(
-                                    label,
-                                    size=11,
-                                    weight=ft.FontWeight.W_500,
-                                    color=palette.text_secondary,
-                                ),
-                                ft.Text(
-                                    value,
-                                    size=14,
-                                    weight=ft.FontWeight.BOLD,
-                                    color=palette.text_primary,
-                                ),
-                            ],
-                        ),
-                    ],
-                ),
-            )
-
         details_section = ft.Column(
             spacing=10,
             controls=[
@@ -438,13 +404,15 @@ def build_home_view(
                 ft.Row(
                     spacing=10,
                     controls=[
-                        _detail_card(
+                        weather_detail_card(
+                            palette,
                             ft.Icons.WB_SUNNY_OUTLINED,
                             palette.sun,
                             "UV index",
                             cur.uv_label,
                         ),
-                        _detail_card(
+                        weather_detail_card(
+                            palette,
                             ft.Icons.WATER_DROP_ROUNDED,
                             palette.cloud,
                             "Rain chance",
@@ -455,13 +423,15 @@ def build_home_view(
                 ft.Row(
                     spacing=10,
                     controls=[
-                        _detail_card(
+                        weather_detail_card(
+                            palette,
                             ft.Icons.WATER_DROP_OUTLINED,
                             palette.cloud,
                             "Humidity",
                             f"{cur.humidity}%",
                         ),
-                        _detail_card(
+                        weather_detail_card(
+                            palette,
                             ft.Icons.AIR_ROUNDED,
                             palette.cloud,
                             "Wind",
