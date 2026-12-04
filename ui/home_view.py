@@ -205,10 +205,13 @@ def build_home_view(
         cur = weather.current
         unit = settings.unit
 
-        location_sub = (
-            f"{loc.country} · Updated {cur.updated_at}"
-            if loc.country
-            else f"Updated {cur.updated_at}"
+        location_sub = []
+        if loc.country:
+            location_sub.append(
+                ft.TextSpan(loc.country, style=ft.TextStyle(weight=ft.FontWeight.W_500))
+            )
+        location_sub.append(
+            ft.TextSpan(f"{' · ' if loc.country else ''}Updated {cur.updated_at}")
         )
 
         hero_card = ft.Container(
@@ -246,7 +249,7 @@ def build_home_view(
                                         overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
                                     ft.Text(
-                                        location_sub,
+                                        spans=location_sub,
                                         size=12,
                                         color=palette.text_secondary,
                                         max_lines=1,
@@ -299,6 +302,7 @@ def build_home_view(
                                         ft.Text(
                                             f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
                                             size=13,
+                                            weight=ft.FontWeight.W_500,
                                             color=palette.text_secondary,
                                         ),
                                     ],
