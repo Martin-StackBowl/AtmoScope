@@ -174,107 +174,117 @@ def build_forecast_details_view(
         modes = [("weather", "Rain"), ("wind", "Wind"), ("comfort", "Comfort"), ("sky", "Sky")]
         detail = ft.Container()
 
-        def card_label(value: str) -> ft.Text:
-            return ft.Text(
-                value,
-                size=13,
-                weight=ft.FontWeight.W_500,
-                color=palette.text_secondary,
-                text_align=ft.TextAlign.CENTER,
+        temperature_unit = f"°{unit}"
+        metrics = {
+            "weather": [
+                ("Chance", "%", lambda h: _number(h.precipitation_probability, "")),
+                ("Amount", "mm", lambda h: _number(h.precipitation_mm, "", 1)),
+            ],
+            "wind": [
+                ("Wind speed", "km/h", lambda h: _number(h.wind_speed_kmh, "")),
+                ("Peak gust", "km/h", lambda h: _number(h.wind_gusts_kmh, "")),
+                ("Direction", "", lambda h: _direction(h.wind_direction_deg)),
+            ],
+            "comfort": [
+                ("Feels like", temperature_unit, lambda h: _temperature(h.apparent_temperature_c, unit).removesuffix("°")),
+                ("Humidity", "%", lambda h: _number(h.humidity, "")),
+                ("Dew point", temperature_unit, lambda h: _temperature(h.dew_point_c, unit).removesuffix("°")),
+            ],
+            "sky": [
+                ("Cloud cover", "%", lambda h: _number(h.cloud_cover, "")),
+                ("Visibility", "km", lambda h: _number(h.visibility_m / 1000, "", 1)
+                 if h.visibility_m is not None else "Unavailable"),
+                ("UV index", "", lambda h: _number(h.uv_index, "", 1)),
+            ],
+        }
+
+        def metric_cell(content: ft.Control, *, pinned: bool = False) -> ft.Container:
+            return ft.Container(
+                content=content,
+                height=48,
+                alignment=ft.Alignment.CENTER_LEFT if pinned else ft.Alignment.CENTER,
+                padding=ft.Padding.symmetric(horizontal=8),
+                border=ft.Border.only(top=ft.BorderSide(1, palette.divider)),
             )
 
-        def readings(hour: HourlyForecastItem, mode: str) -> list[tuple[str, str]]:
-            if mode == "wind":
-                return [
-                    ("Wind speed", _number(hour.wind_speed_kmh, " km/h")),
-                    ("Peak gust", _number(hour.wind_gusts_kmh, " km/h")),
-                    ("Direction", _direction(hour.wind_direction_deg)),
-                ]
-            if mode == "comfort":
-                return [
-                    ("Feels like", _temperature(hour.apparent_temperature_c, unit)),
-                    ("Humidity", _number(hour.humidity, "%")),
-                    ("Dew point", _temperature(hour.dew_point_c, unit)),
-                ]
-            if mode == "sky":
-                return [
-                    ("Cloud cover", _number(hour.cloud_cover, "%")),
-                    ("Visibility", _visibility(hour.visibility_m)),
-                    ("UV", _number(hour.uv_index, "", 1)),
-                ]
-            return [
-                ("Chance", _number(hour.precipitation_probability, "%")),
-                ("Amount", _number(hour.precipitation_mm, " mm", 1)),
-            ]
+        def label(text: str) -> ft.Text:
+            return ft.Text(text, size=13, weight=ft.FontWeight.W_500, color=palette.text_secondary)
 
         def render_hours(mode: str) -> None:
-            tiles = []
+            rows = metrics[mode]
+            header_height = 98
+            hour_width = 66
+            pinned_cells = [
+                ft.Container(height=header_height, padding=8, content=ft.Column(
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    controls=[label("Hour"), label(f"Temp. {temperature_unit}")],
+                )),
+            ]
+            for name, symbol, _ in rows:
+                lines = [label(name)]
+                if symbol:
+                    lines.append(secondary(symbol, 12))
+                pinned_cells.append(metric_cell(ft.Column(
+                    tight=True, spacing=0, controls=lines,
+                ), pinned=True))
+
+            columns = []
             for hour in hours:
                 time = _time(hour.time_iso)
                 if selected and hour.time_iso[:10] != selected[:10]:
                     time = f"{date.fromisoformat(hour.time_iso[:10]):%a} {time}"
-                is_selected = hour.time_iso == selected
                 temperature = format_temp(hour.temperature_c, unit)
-                metrics = readings(hour, mode)
-                values = [
-                    ft.Column(
+                cells = [ft.Container(
+                    height=header_height, width=hour_width,
+                    alignment=ft.Alignment.CENTER,
+                    padding=ft.Padding.symmetric(vertical=8),
+                    content=ft.Column(
                         spacing=0,
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[card_label(label), heading(value if value != "Unavailable" else "—", 14)],
-                    )
-                    for label, value in metrics
-                ]
-                tiles.append(
-                    ft.Semantics(
-                        selected=is_selected,
-                        label=", ".join([
-                            time, hour.condition, f"Temperature {temperature}",
-                            *(f"{label} {value}" for label, value in metrics),
-                        ]),
-                        exclude_semantics=True,
-                        container=True,
-                        content=ft.Container(
-                            width=94,
-                            padding=ft.Padding.symmetric(horizontal=8, vertical=12),
-                            border_radius=14,
-                            border=ft.Border.all(
-                                1, palette.hero_divider if is_selected else palette.card_border
-                            ),
-                            bgcolor=palette.header_button_bg if is_selected else palette.bg_top,
-                            content=ft.Column(
-                                spacing=6,
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    heading(time, 13),
-                                    ft.Container(
-                                        width=33,
-                                        height=33,
-                                        alignment=ft.Alignment.CENTER,
-                                        content=weather_icon(hour.icon_key, palette, size=27),
-                                    ),
-                                    heading(temperature, 16),
-                                    *values,
-                                ],
-                            ),
-                        ),
-                    )
-                )
-            controls = [segmented_control(
-                options=modes,
-                selected_value=mode,
-                on_select=change_mode,
-                palette=palette,
-                height=36,
-            )]
-            controls.append(
-                ft.Row(
-                    spacing=6,
-                    scroll=ft.ScrollMode.AUTO,
-                    vertical_alignment=ft.CrossAxisAlignment.START,
-                    controls=tiles,
-                )
+                        controls=[
+                            heading(time, 13),
+                            ft.Container(width=30, height=30, alignment=ft.Alignment.CENTER,
+                                         content=weather_icon(hour.icon_key, palette, size=26)),
+                            heading(temperature, 16),
+                        ],
+                    ),
+                )]
+                description = [time, hour.condition, f"Temperature {temperature}{unit}"]
+                for name, symbol, read in rows:
+                    value = read(hour)
+                    available = value != "Unavailable"
+                    cells.append(metric_cell(heading(value if available else "—", 14)))
+                    description.append(f"{name} {value} {symbol if available else ''}".strip())
+
+                is_selected = hour.time_iso == selected
+                columns.append(ft.Semantics(
+                    label=", ".join(description), selected=is_selected,
+                    exclude_semantics=True, container=True,
+                    content=ft.Container(
+                        width=hour_width, bgcolor=palette.header_button_bg if is_selected else None,
+                        content=ft.Column(spacing=0, controls=cells),
+                    ),
+                ))
+
+            table = ft.Container(
+                bgcolor=palette.bg_top, border_radius=14,
+                border=ft.Border.all(1, palette.card_border),
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                content=ft.Row(spacing=0, controls=[
+                    ft.Container(
+                        width=90, bgcolor=palette.card_bg,
+                        border=ft.Border.only(right=ft.BorderSide(1, palette.divider)),
+                        content=ft.Column(spacing=0, controls=pinned_cells),
+                    ),
+                    ft.Row(expand=True, spacing=0, scroll=ft.ScrollMode.AUTO, controls=columns),
+                ]),
             )
-            detail.content = ft.Column(spacing=8, controls=controls)
+            detail.content = ft.Column(spacing=8, controls=[
+                segmented_control(options=modes, selected_value=mode, on_select=change_mode,
+                                  palette=palette, height=36),
+                table,
+            ])
 
         def change_mode(mode: str) -> None:
             render_hours(mode)
