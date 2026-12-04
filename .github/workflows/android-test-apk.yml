@@ -45,4 +45,4 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 7
-# Extended the forecast rows info to bottomsheet.
+# Extended the forecast bottomsheet to full forecast detail screen.
