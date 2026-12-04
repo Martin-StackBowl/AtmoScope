@@ -38,10 +38,10 @@ jobs:
           apksigner=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner -print | sort -V | tail -n 1)
           test -n "$apksigner"
           "$apksigner" verify --verbose "${apks[0]}"
-          cp "${apks[0]}" AtmoScope-weather-labels.apk
+          cp "${apks[0]}" AtmoScope-test.apk
       - uses: actions/upload-artifact@v7
         with:
-          path: AtmoScope-weather-labels.apk
+          path: AtmoScope-test.apk
           archive: false
           if-no-files-found: error
           retention-days: 7
