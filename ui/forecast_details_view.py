@@ -329,10 +329,6 @@ def build_forecast_details_view(
     )
     controls: list[ft.Control] = [
         top_bar,
-        ft.Column(
-            spacing=2,
-            controls=[heading(weather.location.name, 24), secondary(period_label)],
-        ),
         weather_hero_card(
             palette,
             icon_key=item.icon_key,
@@ -340,6 +336,10 @@ def build_forecast_details_view(
             low_temperature=low_temperature,
             condition=item.condition,
             feels_like=feels_like,
+            header=ft.Column(
+                spacing=2,
+                controls=[heading(weather.location.name, 24), secondary(period_label)],
+            ),
         ),
     ]
     if cached_period:
