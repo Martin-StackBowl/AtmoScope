@@ -410,7 +410,7 @@ def build_home_view(
                             controls=[
                                 ft.Text(
                                     label,
-                                    size=12,
+                                    size=11,
                                     weight=ft.FontWeight.W_500,
                                     color=palette.text_secondary,
                                 ),
