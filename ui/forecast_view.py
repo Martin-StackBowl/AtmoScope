@@ -179,7 +179,7 @@ def build_forecast_view(
         chance_icon = None
         chance_text = None
         if rain_chance is not None:
-            chance_icon = ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=12, color=palette.accent)
+            chance_icon = ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=14, color=palette.accent)
             chance_text = ft.Text(
                 f"{rain_chance:.0f}%",
                 size=12,
