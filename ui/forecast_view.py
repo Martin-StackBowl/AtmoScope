@@ -9,6 +9,7 @@ from typing import Awaitable, Callable
 import flet as ft
 
 from models import AppSettings, ForecastItem, HourlyForecastItem, WeatherData
+from services.weather_api import daily_condition
 from services.storage import format_temp
 from ui.theme import ThemePalette
 from ui.widgets import segmented_control, weather_detail_card, weather_icon
@@ -358,7 +359,7 @@ def build_forecast_view(
         for idx, item in enumerate(hourly_list):
             time_display = item.hour_label
             rain_chance = item.precipitation_probability
-            rain_description = f", rain chance {rain_chance:.0f}%" if rain_chance is not None else ""
+            rain_description = f", precipitation chance {rain_chance:.0f}%" if rain_chance is not None else ""
             rows.append(
                 selectable_row(
                     item,
@@ -395,15 +396,16 @@ def build_forecast_view(
                 color=palette.text_primary,
             )
         for idx, item in enumerate(weather.daily):
+            condition = daily_condition(item, weather.hourly)
             rain_chance = item.precipitation_probability_max
             rain_description = (
-                f", peak hourly rain chance {rain_chance:.0f}%" if rain_chance is not None else ""
+                f", peak hourly precipitation chance {rain_chance:.0f}%" if rain_chance is not None else ""
             )
             rows.append(
                 selectable_row(
                     item,
                     description=(
-                        f"{item.day_label}, {item.condition}, "
+                        f"{item.day_label}, {condition}, "
                         f"high {format_temp(item.temp_max_c, unit)}, "
                         f"low {format_temp(item.temp_min_c, unit)}{rain_description}"
                     ),
@@ -411,7 +413,7 @@ def build_forecast_view(
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            row_summary(item.day_label, item.condition),
+                            row_summary(item.day_label, condition),
                             row_readings(
                                 item.icon_key,
                                 rain_chance,

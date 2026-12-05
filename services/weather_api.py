@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -93,9 +93,35 @@ WMO_CODES: dict[int, tuple[str, str]] = {
 }
 
 
+def daily_condition(item: DailyForecastItem, hours: list[HourlyForecastItem]) -> str:
+    """Describe the day's most significant condition without implying its duration."""
+    code = item.weather_code
+    if code not in WMO_CODES:
+        return "Conditions unavailable"
+    if code in (45, 48):
+        day = [h for h in hours if h.time_iso[:10] == item.date_iso]
+        fog = [h for h in day if h.weather_code in (45, 48)]
+        if (len({h.time_iso[11:13] for h in day}) == 24
+                and all(h.weather_code in WMO_CODES for h in day)
+                and fog and all(6 <= int(h.time_iso[11:13]) < 12 for h in fog)):
+            return "Morning fog" if code == 45 else "Morning rime fog"
+        return "Fog possible" if code == 45 else "Rime fog possible"
+    if code < 51:
+        return item.condition
+    short_labels = {
+        51: "Drizzle", 80: "Showers", 95: "Storms",
+        96: "Storms with hail", 99: "Storms with heavy hail",
+    }
+    return f"{short_labels.get(code, item.condition)} possible"
+
+
+def _weather_code(value: int | None) -> int:
+    return value if value in WMO_CODES else -1
+
+
 def wmo_to_info(code: int, is_day: bool = True) -> tuple[str, str]:
     """Map WMO weather code to (condition_label, icon_key)."""
-    condition, icon = WMO_CODES.get(code, ("Cloudy", "cloudy"))
+    condition, icon = WMO_CODES.get(code, ("Conditions unavailable", "unknown"))
     if icon == "clear":
         if is_day:
             condition = "Sunny" if code == 0 else "Mainly sunny"
@@ -262,7 +288,7 @@ def _forecast_value(
     series: dict[str, Any], field: str, index: int
 ) -> int | float | str | None:
     values = series.get(field) or []
-    return values[index] if index < len(values) else None
+    return values[index] if 0 <= index < len(values) else None
 
 
 def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> WeatherData:
@@ -276,29 +302,22 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
     hourly_times: list[str] = hourly_raw.get("time", [])
 
     # Locate the current hour index in hourly arrays for visibility/precip/UV
-    hour_idx = 0
-    for idx, t in enumerate(hourly_times):
-        if t[:13] == current_hour_prefix:
-            hour_idx = idx
-            break
-
+    hour_idx = next((i for i, t in enumerate(hourly_times) if t[:13] == current_hour_prefix), -1)
     is_day = bool(current_raw.get("is_day", 1))
-    current_code = int(current_raw["weather_code"])
+    current_code = _weather_code(current_raw.get("weather_code"))
     condition, icon_key = wmo_to_info(current_code, is_day=is_day)
 
-    uv_list = hourly_raw.get("uv_index", [])
-    uv_val = float(uv_list[hour_idx]) if hour_idx < len(uv_list) and uv_list[hour_idx] is not None else 0.0
+    uv_val = _forecast_value(hourly_raw, "uv_index", hour_idx)
+    vis_m = _forecast_value(hourly_raw, "visibility", hour_idx)
+    vis_km = round(vis_m / 1000, 1) if vis_m is not None else None
 
-    precip_list = hourly_raw.get("precipitation_probability", [])
-    precip_val = (
-        int(precip_list[hour_idx])
-        if hour_idx < len(precip_list) and precip_list[hour_idx] is not None
-        else 0
-    )
-
-    vis_list = hourly_raw.get("visibility", [])
-    vis_m = float(vis_list[hour_idx]) if hour_idx < len(vis_list) and vis_list[hour_idx] is not None else 10000.0
-    vis_km = round(vis_m / 1000.0, 1)
+    # Probability describes the hour ending at its timestamp.
+    interval_end = datetime.fromisoformat(current_time_str).replace(
+        minute=0, second=0, microsecond=0
+    ) + timedelta(hours=1)
+    end_iso = interval_end.isoformat(timespec="minutes")
+    rain_idx = next((i for i, t in enumerate(hourly_times) if t[:16] == end_iso), -1)
+    precip_val = _forecast_value(hourly_raw, "precipitation_probability", rain_idx)
 
     sunrise_raw = (daily_raw.get("sunrise") or [""])[0] or ""
     sunset_raw = (daily_raw.get("sunset") or [""])[0] or ""
@@ -321,8 +340,9 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
         humidity=int(current_raw["relative_humidity_2m"]),
         wind_speed_kmh=float(current_raw["wind_speed_10m"]),
         uv_index=uv_val,
-        uv_label=uv_category(uv_val),
+        uv_label=uv_category(uv_val) if uv_val is not None else "—",
         precipitation_probability=precip_val,
+        precipitation_end=end_iso,
         sunrise=sunrise_str,
         sunset=sunset_str,
         visibility_km=vis_km,
@@ -332,13 +352,12 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
     # Retain each day's hourly data for the detail screen.
     hourly_items: list[HourlyForecastItem] = []
     temps = hourly_raw.get("temperature_2m", [])
-    codes = hourly_raw.get("weather_code", [])
     is_days = hourly_raw.get("is_day", [])
 
     for i, t_iso in enumerate(hourly_times):
         hh_mm = t_iso.split("T")[-1][:5] if "T" in t_iso else t_iso
         h_is_day = bool(is_days[i]) if i < len(is_days) else True
-        h_code = int(codes[i]) if i < len(codes) else 0
+        h_code = _weather_code(_forecast_value(hourly_raw, "weather_code", i))
         h_cond, h_icon = wmo_to_info(h_code, is_day=h_is_day)
         hourly_items.append(
             HourlyForecastItem(
@@ -359,12 +378,11 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
     # 7-day forecast
     daily_items: list[DailyForecastItem] = []
     d_dates = daily_raw.get("time", [])
-    d_codes = daily_raw.get("weather_code", [])
     d_max = daily_raw.get("temperature_2m_max", [])
     d_min = daily_raw.get("temperature_2m_min", [])
 
     for i, d_str in enumerate(d_dates):
-        d_code = int(d_codes[i]) if i < len(d_codes) else 0
+        d_code = _weather_code(_forecast_value(daily_raw, "weather_code", i))
         d_cond, d_icon = wmo_to_info(d_code, is_day=True)
         if i == 0:
             day_label = "Today"

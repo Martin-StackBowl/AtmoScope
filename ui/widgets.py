@@ -227,7 +227,7 @@ def weather_icon(icon_key: str, palette: ThemePalette, size: float = 36) -> ft.C
         return _svg("thunderstorm_hail")
 
     # fallback
-    return ft.Icon(ft.Icons.CLOUD_ROUNDED, color=palette.cloud, size=size)
+    return ft.Icon(ft.Icons.HELP_OUTLINE, color=palette.cloud, size=size)
 
 
 def app_logo(palette: ThemePalette, size: float = 44) -> ft.Control:

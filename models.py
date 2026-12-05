@@ -44,13 +44,14 @@ class CurrentWeather:
     is_day: bool
     humidity: int
     wind_speed_kmh: float
-    uv_index: float
+    uv_index: float | None
     uv_label: str
-    precipitation_probability: int
+    precipitation_probability: float | None
     sunrise: str
     sunset: str
-    visibility_km: float
+    visibility_km: float | None
     updated_at: str
+    precipitation_end: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -66,12 +67,13 @@ class CurrentWeather:
             is_day=bool(data.get("is_day", True)),
             humidity=int(data["humidity"]),
             wind_speed_kmh=float(data["wind_speed_kmh"]),
-            uv_index=float(data["uv_index"]),
+            uv_index=data.get("uv_index"),
             uv_label=str(data["uv_label"]),
-            precipitation_probability=int(data["precipitation_probability"]),
+            precipitation_probability=data.get("precipitation_probability") if data.get("precipitation_end") else None,
+            precipitation_end=data.get("precipitation_end"),
             sunrise=str(data["sunrise"]),
             sunset=str(data["sunset"]),
-            visibility_km=float(data["visibility_km"]),
+            visibility_km=data.get("visibility_km"),
             updated_at=str(data["updated_at"]),
         )
 
@@ -180,7 +182,7 @@ class WeatherData:
     @property
     def remaining_today(self) -> list[HourlyForecastItem]:
         """Slots after the current one on the same local forecast date."""
-        if self.current_hour_index >= len(self.hourly):
+        if not 0 <= self.current_hour_index < len(self.hourly):
             return []
         local_date = self.hourly[self.current_hour_index].time_iso[:10]
         return [
@@ -207,7 +209,7 @@ class WeatherData:
             hourly=[HourlyForecastItem.from_dict(x) for x in data.get("hourly", [])],
             daily=[DailyForecastItem.from_dict(x) for x in data.get("daily", [])],
             fetched_at_iso=str(data.get("fetched_at_iso", "")),
-            current_hour_index=max(0, int(data.get("current_hour_index", 0))),
+            current_hour_index=int(data.get("current_hour_index", 0)),
         )
 
 

@@ -10,7 +10,7 @@ import flet as ft
 
 from models import DailyForecastItem, ForecastItem, HourlyForecastItem, WeatherData
 from services.storage import format_temp
-from services.weather_api import uv_category
+from services.weather_api import daily_condition, uv_category
 from ui.theme import ThemePalette
 from ui.widgets import segmented_control, weather_hero_card, weather_icon
 
@@ -99,6 +99,12 @@ def _day_parts(
         period = [hour for hour in hours if start <= int(hour.time_iso[11:13]) < end]
         if period:
             condition = Counter(hour.condition for hour in period).most_common(1)[0][0]
+            # A short hazardous interval can fall outside the most common condition.
+            hazards = [h for h in period if h.weather_code in (56, 57, 66, 67, 95, 96, 99)]
+            if hazards:
+                peak = max(hazards, key=lambda h: h.weather_code)
+                if peak.condition != condition:
+                    condition += f" · {peak.condition.lower()} near {_time(peak.time_iso)}"
             low = format_temp(min(hour.temperature_c for hour in period), unit)
             high = format_temp(max(hour.temperature_c for hour in period), unit)
             temperature = f"{low}–{high}" if low != high else low
@@ -171,7 +177,7 @@ def build_forecast_details_view(
     ) -> ft.Container:
         if not hours:
             return surface(heading(title), secondary("No hourly entries for this period."))
-        modes = [("weather", "Rain"), ("wind", "Wind"), ("comfort", "Comfort"), ("sky", "Sky")]
+        modes = [("weather", "Precip."), ("wind", "Wind"), ("comfort", "Comfort"), ("sky", "Sky")]
         detail = ft.Container()
 
         temperature_unit = f"°{unit}"
@@ -334,7 +340,7 @@ def build_forecast_details_view(
             icon_key=item.icon_key,
             temperature=temperature,
             low_temperature=low_temperature,
-            condition=item.condition,
+            condition=item.condition if isinstance(item, HourlyForecastItem) else daily_condition(item, weather.hourly),
             feels_like=feels_like,
             header=ft.Column(
                 spacing=2,
@@ -437,11 +443,11 @@ def _daily_sections(
     panels: list[ft.Control] = []
     by_part = _day_parts(outlook, unit)
     if by_part:
-        panels.append(section("By time of day", by_part))
+        panels.append(section("Rest of today by time" if today else "By time of day", by_part))
     panels.append(timeline("Rest of today" if today else "Hourly outlook", outlook))
 
     precipitation = [
-        ("Peak hourly chance", _number(item.precipitation_probability_max, "%")),
+        ("Day’s peak hourly chance", _number(item.precipitation_probability_max, "%")),
         ("Day’s expected total", _number(item.precipitation_sum_mm, " mm", 1)),
         *_precipitation_types(item.rain_sum_mm, item.showers_sum_mm, item.snowfall_sum_cm),
     ]
@@ -485,7 +491,7 @@ def _daily_sections(
         ])
     clouds = [hour.cloud_cover for hour in outlook if hour.cloud_cover is not None]
     if clouds:
-        comfort.append(("Cloud cover range", f"{min(clouds):.0f}–{max(clouds):.0f}%"))
+        comfort.append(("Remaining cloud cover range" if today else "Cloud cover range", f"{min(clouds):.0f}–{max(clouds):.0f}%"))
     if low_vis:
         comfort.append(("Reduced visibility", f"{_visibility(low_vis.visibility_m)} at {_time(low_vis.time_iso)}"))
 
