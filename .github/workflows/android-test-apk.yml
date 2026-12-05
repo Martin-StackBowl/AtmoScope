@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Test precipitation chance, dailycondition labels, and missing forecast data.
+# Test precipitation chance, daily condition labels, and missing forecast data.
