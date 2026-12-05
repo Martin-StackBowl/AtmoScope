@@ -149,6 +149,7 @@ def build_forecast_view(
     """Build the scrollable, pull-to-refresh Forecast screen."""
     unit = settings.unit
     active_row: ft.Container | None = None
+    row_side_padding = 16
 
     def row_summary(title: str, condition: str) -> ft.Column:
         return ft.Column(
@@ -171,6 +172,7 @@ def build_forecast_view(
         temperature: str,
         low_temperature: str | None = None,
     ) -> ft.Row:
+        temperature_size = 19 if low_temperature is None else 17
         chance_icon = None
         chance_text = None
         if rain_chance is not None:
@@ -196,7 +198,7 @@ def build_forecast_view(
                 alignment=ft.Alignment.CENTER,
                 content=ft.Text(
                     temperature,
-                    size=19 if low_temperature is None else 17,
+                    size=temperature_size,
                     weight=ft.FontWeight.BOLD,
                     color=palette.text_primary,
                     no_wrap=True,
@@ -209,7 +211,7 @@ def build_forecast_view(
                 alignment=ft.Alignment.CENTER,
                 content=ft.Text(
                     low_temperature,
-                    size=15,
+                    size=temperature_size,
                     color=palette.text_secondary,
                     no_wrap=True,
                 ),
@@ -251,7 +253,7 @@ def build_forecast_view(
             page.show_dialog(sheet)
 
         row = ft.Container(
-            padding=ft.Padding.symmetric(horizontal=18, vertical=14),
+            padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=14),
             border_radius=18,
             bgcolor=ft.Colors.TRANSPARENT,
             ink=True,
@@ -379,7 +381,7 @@ def build_forecast_view(
             if idx < len(hourly_list) - 1:
                 rows.append(
                     ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=18),
+                        padding=ft.Padding.symmetric(horizontal=row_side_padding),
                         content=ft.Divider(height=1, color=palette.divider),
                     )
                 )
@@ -421,7 +423,7 @@ def build_forecast_view(
             if idx < len(weather.daily) - 1:
                 rows.append(
                     ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=18),
+                        padding=ft.Padding.symmetric(horizontal=row_side_padding),
                         content=ft.Divider(height=1, color=palette.divider),
                     )
                 )

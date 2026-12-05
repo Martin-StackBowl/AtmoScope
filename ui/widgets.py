@@ -20,9 +20,10 @@ def weather_hero_card(
     header: ft.Control | None = None,
     low_temperature: str | None = None,
 ) -> ft.Container:
+    temperature_size = 62 if low_temperature is None else 32
     primary_temperature = ft.Text(
         temperature,
-        size=62 if low_temperature is None else 32,
+        size=temperature_size,
         weight=ft.FontWeight.BOLD,
         color=palette.text_primary,
     )
@@ -37,7 +38,7 @@ def weather_hero_card(
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     primary_temperature,
-                    ft.Text(low_temperature, size=22, color=palette.text_secondary),
+                    ft.Text(low_temperature, size=temperature_size, color=palette.text_secondary),
                 ],
             ),
         )
