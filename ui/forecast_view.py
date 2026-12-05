@@ -149,7 +149,9 @@ def build_forecast_view(
     """Build the scrollable, pull-to-refresh Forecast screen."""
     unit = settings.unit
     active_row: ft.Container | None = None
-    row_side_padding = 16
+    card_padding = 6
+    content_inset = 16
+    row_side_padding = content_inset - card_padding
 
     def row_summary(title: str, condition: str) -> ft.Column:
         return ft.Column(
@@ -345,7 +347,7 @@ def build_forecast_view(
         if not hourly_list:
             rows.append(
                 ft.Container(
-                    padding=ft.Padding.all(18),
+                    padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=18),
                     content=ft.Text(
                         "No remaining hourly forecasts today.",
                         size=13,
@@ -429,7 +431,7 @@ def build_forecast_view(
                 )
 
     forecast_card = ft.Container(
-        padding=ft.Padding.all(6),
+        padding=ft.Padding.all(card_padding),
         border_radius=24,
         bgcolor=palette.card_bg,
         border=ft.Border.all(1, palette.card_border),
