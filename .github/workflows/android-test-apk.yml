@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-#updated the full forecast astscreen.
+#added rain chance to forecast rows.
