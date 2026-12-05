@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Test 16 dp forecast row padding and matching high and low temperature sizes.
+# Test the corrected 16 dp inset from the forecast card edge to row content.
