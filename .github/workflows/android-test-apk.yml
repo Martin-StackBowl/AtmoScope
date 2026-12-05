@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-#added rain chance to forecast rows.
+# Test 16 dp forecast row padding and matching high and low temperature sizes.
