@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from statistics import mean
 from typing import Awaitable, Callable
 
 import flet as ft
 
 from models import AppSettings, ForecastItem, HourlyForecastItem, WeatherData
-from services.weather_api import daily_condition
+from services.weather_api import daily_condition, wmo_to_info
 from services.storage import format_temp
 from ui.theme import ThemePalette
 from ui.widgets import segmented_control, weather_detail_card, weather_icon
@@ -17,14 +17,14 @@ from ui.widgets import segmented_control, weather_detail_card, weather_icon
 
 def _forecast_quick_view(
     item: ForecastItem,
-    hourly: list[HourlyForecastItem],
+    weather: WeatherData,
     palette: ThemePalette,
     on_dismiss: Callable[[], Awaitable[None]],
     on_open_details: Callable[[], Awaitable[None]],
 ) -> ft.BottomSheet:
     if isinstance(item, HourlyForecastItem):
-        moment = datetime.fromisoformat(item.time_iso)
-        hour = moment.strftime("%H:%M")
+        moment = weather.forecast_time(item.time_iso)
+        hour = weather.clock_label(item.time_iso)
         title = f"{moment:%a} {moment.day} {moment:%b} · {hour}"
         cloud_cover, uv, wind, humidity = (
             item.cloud_cover,
@@ -32,24 +32,25 @@ def _forecast_quick_view(
             item.wind_speed_kmh,
             item.humidity,
         )
-        cloud_caption = uv_caption = wind_caption = humidity_caption = f"At {hour}"
+        cloud_caption = wind_caption = humidity_caption = f"At {hour}"
+        uv_caption = weather.hour_window(item.time_iso)
     else:
         day = date.fromisoformat(item.date_iso)
         title = f"{day:%A} {day.day} {day:%B}"
-        if item.day_label == "Today":
+        if day == weather.local_now.date():
             title = f"Today · {day.day} {day:%B}"
         uv, wind, humidity = (
             item.uv_index_max,
             item.wind_speed_max_kmh,
             item.humidity_mean,
         )
-        hourly_cloud_cover = [
-            hour.cloud_cover for hour in hourly
-            if hour.time_iso[:10] == item.date_iso and hour.cloud_cover is not None
-        ]
+        hours = weather.hours_on_date(day)
+        hourly_cloud_cover = [hour.cloud_cover for hour in hours if hour.cloud_cover is not None]
         cloud_cover = mean(hourly_cloud_cover) if hourly_cloud_cover else None
         uv_caption = wind_caption = "Daily peak"
-        cloud_caption = humidity_caption = "Daily average"
+        humidity_caption = "Daily average"
+        cloud_times = {weather.forecast_time(hour.time_iso).timestamp() for hour in hours if hour.cloud_cover is not None}
+        cloud_caption = "Daily average" if len(cloud_times) == weather.hours_in_date(day) else "Available hours"
 
     def card(
         icon: ft.IconData, label: str, value: str | None, caption: str, color: str
@@ -149,6 +150,7 @@ def build_forecast_view(
 ) -> ft.Control:
     """Build the scrollable, pull-to-refresh Forecast screen."""
     unit = settings.unit
+    now = weather.local_now
     active_row: ft.Container | None = None
     card_padding = 6
     content_inset = 16
@@ -252,7 +254,7 @@ def build_forecast_view(
             row.bgcolor = palette.highlight_row_bg
             accessible_row.selected = True
             accessible_row.update()
-            sheet = _forecast_quick_view(item, weather.hourly, palette, dismiss, open_details)
+            sheet = _forecast_quick_view(item, weather, palette, dismiss, open_details)
             page.show_dialog(sheet)
 
         row = ft.Container(
@@ -338,42 +340,50 @@ def build_forecast_view(
 
     rows: list[ft.Control] = []
     if selected_tab == "hourly":
+        section_note = "Precipitation covers the hour ending at each time."
         section_header = ft.Text(
             "Hourly forecast",
             size=17,
             weight=ft.FontWeight.BOLD,
             color=palette.text_primary,
         )
-        hourly_list = weather.remaining_today
+        hourly_list = weather.upcoming_hours(now)
+        interval_hours = weather.upcoming_hours(now, ending_today=True)
+        midnight = next((hour for hour in interval_hours
+                         if weather.forecast_time(hour.time_iso).date() != now.date()), None)
         if not hourly_list:
             rows.append(
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=18),
                     content=ft.Text(
-                        "No remaining hourly forecasts today.",
+                        "No more temperature readings before midnight." if midnight else "No upcoming hourly forecasts for today.",
                         size=13,
                         color=palette.text_secondary,
                     ),
                 )
             )
         for idx, item in enumerate(hourly_list):
-            time_display = item.hour_label
+            time_display = weather.clock_label(item.time_iso)
+            condition, icon = wmo_to_info(item.weather_code, item.is_day)
             rain_chance = item.precipitation_probability
-            rain_description = f", precipitation chance {rain_chance:.0f}%" if rain_chance is not None else ""
+            rain_description = (
+                f", precipitation chance {rain_chance:.0f}% from {weather.hour_window(item.time_iso)}"
+                if rain_chance is not None else ", precipitation chance unavailable"
+            )
             rows.append(
                 selectable_row(
                     item,
                     description=(
-                        f"{time_display}, {item.condition}, "
+                        f"{time_display}, {condition}, "
                         f"{format_temp(item.temperature_c, unit)}{rain_description}"
                     ),
                     content=ft.Row(
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            row_summary(time_display, item.condition),
+                            row_summary(time_display, condition),
                             row_readings(
-                                item.icon_key,
+                                icon,
                                 rain_chance,
                                 format_temp(item.temperature_c, unit),
                             ),
@@ -388,24 +398,42 @@ def build_forecast_view(
                         content=ft.Divider(height=1, color=palette.divider),
                     )
                 )
+        if midnight:
+            chance = midnight.precipitation_probability
+            chance_label = f"{chance:.0f}%" if chance is not None else "unavailable"
+            end = weather.forecast_time(midnight.time_iso)
+            window = "through midnight" if (end.hour, end.minute) == (0, 0) else weather.hour_window(midnight.time_iso)
+            rows.extend([
+                ft.Container(padding=ft.Padding.symmetric(horizontal=row_side_padding), content=ft.Divider(height=1, color=palette.divider)),
+                ft.Container(
+                    padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=14),
+                    content=ft.Text(f"Precipitation chance {window}: {chance_label}", size=12, color=palette.text_secondary),
+                ),
+            ])
     else:
+        upcoming_days = [item for item in weather.daily if item.date_iso >= now.date().isoformat()]
+        days = upcoming_days or weather.daily
+        section_note = "Conditions may occur for only part of the day. Percentages show the highest hourly chance of precipitation."
         section_header = ft.Text(
-                "7-day forecast",
+                "7-day forecast" if upcoming_days else "Saved forecast",
                 size=17,
                 weight=ft.FontWeight.BOLD,
                 color=palette.text_primary,
             )
-        for idx, item in enumerate(weather.daily):
-            condition = daily_condition(item, weather.hourly)
+        for idx, item in enumerate(days):
+            condition = daily_condition(item, weather, compact=True)
+            condition_description = daily_condition(item, weather)
+            day_label = weather.date_label(item.date_iso, now.date())
             rain_chance = item.precipitation_probability_max
             rain_description = (
-                f", peak hourly precipitation chance {rain_chance:.0f}%" if rain_chance is not None else ""
+                f", peak hourly precipitation chance {rain_chance:.0f}%"
+                if rain_chance is not None else ", peak hourly precipitation chance unavailable"
             )
             rows.append(
                 selectable_row(
                     item,
                     description=(
-                        f"{item.day_label}, {condition}, "
+                        f"{day_label}, {condition_description}, "
                         f"high {format_temp(item.temp_max_c, unit)}, "
                         f"low {format_temp(item.temp_min_c, unit)}{rain_description}"
                     ),
@@ -413,7 +441,7 @@ def build_forecast_view(
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            row_summary(item.day_label, condition),
+                            row_summary(day_label, condition),
                             row_readings(
                                 item.icon_key,
                                 rain_chance,
@@ -424,7 +452,7 @@ def build_forecast_view(
                     ),
                 )
             )
-            if idx < len(weather.daily) - 1:
+            if idx < len(days) - 1:
                 rows.append(
                     ft.Container(
                         padding=ft.Padding.symmetric(horizontal=row_side_padding),
@@ -448,7 +476,10 @@ def build_forecast_view(
             top_bar,
             heading,
             tab_toggle,
-            section_header,
+            ft.Column(spacing=4, controls=[
+                section_header,
+                ft.Text(section_note, size=12, color=palette.text_secondary),
+            ]),
             forecast_card,
             ft.Container(
                 padding=ft.Padding.only(top=4, bottom=12),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -72,12 +72,12 @@ WMO_CODES: dict[int, tuple[str, str]] = {
     53: ("Drizzle", "drizzle"),
     55: ("Heavy drizzle", "drizzle_heavy"),
     56: ("Light freezing drizzle", "freezing_drizzle_light"),
-    57: ("Freezing drizzle", "freezing_drizzle"),
+    57: ("Heavy freezing drizzle", "freezing_drizzle"),
     61: ("Light rain", "rain_light"),
     63: ("Rain", "rain"),
     65: ("Heavy rain", "rain_heavy"),
     66: ("Light freezing rain", "freezing_rain_light"),
-    67: ("Freezing rain", "freezing_rain"),
+    67: ("Heavy freezing rain", "freezing_rain"),
     71: ("Light snow", "snow"),
     73: ("Snow", "snow"),
     75: ("Heavy snow", "snow"),
@@ -86,33 +86,49 @@ WMO_CODES: dict[int, tuple[str, str]] = {
     81: ("Showers", "rain"),
     82: ("Heavy showers", "rain_heavy"),
     85: ("Light snow showers", "snow_showers"),
-    86: ("Snow showers", "snow_showers"),
+    86: ("Heavy snow showers", "snow_showers"),
     95: ("Thunderstorm", "thunder"),
-    96: ("Light hail thunderstorm", "thunder_hail_light"),
-    99: ("Thunderstorm with hail", "thunder_hail"),
+    96: ("Thunderstorm with light hail", "thunder_hail_light"),
+    97: ("Heavy thunderstorm", "thunder"),
+    99: ("Thunderstorm with heavy hail", "thunder_hail"),
 }
 
+THUNDERSTORM_CODES = (95, 96, 97, 99)
+TIMED_CONDITIONS = ((45, 48), (51, 53, 55), (61, 63, 65), (80, 81, 82))
 
-def daily_condition(item: DailyForecastItem, hours: list[HourlyForecastItem]) -> str:
+
+def daily_condition(item: DailyForecastItem, weather: WeatherData, *, compact: bool = False) -> str:
     """Describe the day's most significant condition without implying its duration."""
     code = item.weather_code
     if code not in WMO_CODES:
         return "Conditions unavailable"
-    if code in (45, 48):
-        day = [h for h in hours if h.time_iso[:10] == item.date_iso]
-        fog = [h for h in day if h.weather_code in (45, 48)]
-        if (len({h.time_iso[11:13] for h in day}) == 24
-                and all(h.weather_code in WMO_CODES for h in day)
-                and fog and all(6 <= int(h.time_iso[11:13]) < 12 for h in fog)):
-            return "Morning fog" if code == 45 else "Morning rime fog"
-        return "Fog possible" if code == 45 else "Rime fog possible"
-    if code < 51:
+    if code < 45:
         return item.condition
-    short_labels = {
-        51: "Drizzle", 80: "Showers", 95: "Storms",
-        96: "Storms with hail", 99: "Storms with heavy hail",
-    }
-    return f"{short_labels.get(code, item.condition)} possible"
+    label = {45: "Fog", 48: "Freezing fog"}.get(code, WMO_CODES[code][0])
+    if not compact:
+        return f"{label} possible"
+
+    # Keep consequential intensities in the complete forecast, with shorter list labels.
+    label = {
+        51: "Drizzle", 55: "Drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+        66: "Freezing rain", 67: "Freezing rain", 80: "Showers", 85: "Snow showers",
+        96: "Hail", 99: "Heavy hail",
+    }.get(code, label)
+    if family := next((family for family in TIMED_CONDITIONS if code in family), None):
+        day = date.fromisoformat(item.date_iso)
+        by_interval = code >= 51
+        hours = weather.hours_on_date(day, by_interval=by_interval)
+        read_time = weather.hour_start if by_interval else weather.forecast_time
+        starts = [read_time(hour.time_iso) for hour in hours]
+        complete = len({start.timestamp() for start in starts}) == weather.hours_in_date(day)
+        if complete and any(hour.weather_code == code for hour in hours) and all(hour.weather_code in WMO_CODES for hour in hours):
+            parts = {start.hour // 6 for hour, start in zip(hours, starts) if hour.weather_code in family}
+            if len(parts) == 1:
+                part = ("Overnight", "Morning", "Afternoon", "Evening")[parts.pop()]
+                return f"{part} {label.lower()}"
+    if code in (56, 57, 66, 67, 82, 85, 86, 95, 97):
+        return label
+    return f"{label} possible"
 
 
 def _weather_code(value: int | None) -> int:
@@ -409,6 +425,9 @@ def _parse_weather_payload(location: Location, payload: dict[str, Any]) -> Weath
         current=current,
         hourly=hourly_items,
         daily=daily_items,
-        fetched_at_iso=datetime.now().isoformat(timespec="seconds"),
+        fetched_at_iso=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         current_hour_index=hour_idx,
+        forecast_timezone=payload.get("timezone") or "",
+        utc_offset_seconds=payload.get("utc_offset_seconds"),
+        current_time_iso=current_time_str,
     )

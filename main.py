@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from time import monotonic
 from typing import Literal, Optional
 
 import flet as ft
@@ -21,6 +22,9 @@ from ui.home_view import build_home_view
 from ui.settings_view import build_settings_view
 from ui.theme import DARK_PALETTE, LIGHT_PALETTE, ThemePalette, resolve_palette
 
+WEATHER_REFRESH_INTERVAL = 15 * 60
+WEATHER_RETRY_INTERVAL = 15
+
 
 class AtmoScopeApp:
     """Coordinates shared weather state, JSON persistence, navigation, and UI."""
@@ -38,15 +42,27 @@ class AtmoScopeApp:
         self._search_request = 0
         self._weather_request = 0
         self._manual_refresh_trigger: Literal["button", "gesture"] | None = None
+        self._rendered_weather_hour: int | None = None
+        self._weather_lock = asyncio.Lock()
+        self._weather_wakeup = asyncio.Event()
+        self._page_connected = asyncio.Event()
+        self._page_connected.set()
+        self._next_weather_refresh = 0.0
+        self._weather_retrying = False
+        self._connectivity_types: frozenset[ft.ConnectivityType] | None = None
 
         self._apply_page_theme()
         self.page.on_platform_brightness_change = self._on_platform_brightness_change
+        self.page.on_app_lifecycle_state_change = self._on_lifecycle_change
         self.page.on_view_pop = self._on_view_pop
+        self._connectivity = ft.Connectivity(on_change=self._on_connectivity_change)
         self.page.views[0].controls.append(ft.Container(expand=True))
         self.render()
 
-        # Always attempt a background refresh on launch (cache-first if offline)
-        self.page.run_task(self._initial_sync)
+        self._weather_task = self.page.run_task(self._keep_weather_current)
+        self.page.on_close = lambda _: self._weather_task.cancel()
+        self.page.on_connect = self._on_page_reconnect
+        self.page.on_disconnect = self._on_page_disconnect
 
     def _palette(self) -> ThemePalette:
         return resolve_palette(self.settings.appearance, self.page)
@@ -104,6 +120,8 @@ class AtmoScopeApp:
 
     def render(self) -> None:
         """Rebuild active screen into the root container."""
+        if self.weather is not None:
+            self._rendered_weather_hour = int(self.weather.local_now.timestamp() // 3600)
         palette = self._palette()
         view = self.page.views[-1]
         view.bgcolor = palette.bg_top
@@ -129,8 +147,10 @@ class AtmoScopeApp:
                 matching_item = None
                 if fresh.location == weather.location:
                     if isinstance(item, HourlyForecastItem):
+                        selected_time = weather.forecast_time(item.time_iso).timestamp()
                         matching_item = next(
-                            (hour for hour in fresh.hourly if hour.time_iso == item.time_iso),
+                            (hour for hour in fresh.hourly
+                             if fresh.forecast_time(hour.time_iso).timestamp() == selected_time),
                             None,
                         )
                     else:
@@ -265,33 +285,99 @@ class AtmoScopeApp:
         bar.value = ""
         self._queue_search(bar)
 
-    async def _initial_sync(self) -> None:
-        """Launch sync: keep cached JSON if offline; update silently if online."""
-        request = self._weather_request
-        try:
-            if self.weather is None:
-                location = await detect_location_by_ip()
-            else:
-                location = self.weather.location
+    async def _keep_weather_current(self) -> None:
+        while True:
+            await self.page.wait_until_visible()
+            await self._page_connected.wait()
+            self._weather_wakeup.clear()
+            delay = self._next_weather_refresh - monotonic()
+            if delay > 0:
+                try:
+                    await asyncio.wait_for(self._weather_wakeup.wait(), timeout=delay)
+                except asyncio.TimeoutError:
+                    pass
+                continue
 
-            fresh = await fetch_weather(location)
+            if await self._sync_weather(self._weather_request, automatic=True):
+                self.render()
+
+    def _refresh_soon(self) -> None:
+        self._next_weather_refresh = 0.0
+        self._weather_wakeup.set()
+
+    async def _on_connectivity_change(self, event: ft.ConnectivityChangeEvent) -> None:
+        previous = self._connectivity_types
+        connected = frozenset(event.connectivity) - {ft.ConnectivityType.NONE}
+        self._connectivity_types = connected
+        if connected and ((previous is not None and connected != previous) or self._weather_retrying):
+            self._refresh_soon()
+
+    async def _on_page_reconnect(self, _: ft.ControlEvent) -> None:
+        self._page_connected.set()
+        self._refresh_soon()
+
+    async def _on_page_disconnect(self, _: ft.ControlEvent) -> None:
+        self._page_connected.clear()
+        self._weather_wakeup.set()
+
+    async def _sync_weather(
+        self,
+        request: int,
+        *,
+        selected_location: Location | None = None,
+        automatic: bool = False,
+    ) -> bool:
+        async with self._weather_lock:
+            if request != self._weather_request or (automatic and self._next_weather_refresh > monotonic()):
+                return False
+            connections = self._connectivity_types
+            try:
+                location = selected_location or (self.weather.location if self.weather else None)
+                if location is None:
+                    location = await detect_location_by_ip()
+                fresh = await fetch_weather(location)
+            except NetworkError as exc:
+                if request != self._weather_request:
+                    return False
+                self._weather_retrying = True
+                reconnected = self._connectivity_types and self._connectivity_types != connections
+                self._next_weather_refresh = monotonic() + (0 if reconnected else WEATHER_RETRY_INTERVAL)
+                self._weather_wakeup.set()
+                if self.weather is None:
+                    changed = self.is_loading or self.error_message != str(exc)
+                    self.is_loading = False
+                    self.error_message = str(exc)
+                    return changed
+                if not automatic:
+                    self._show_error_banner(str(exc))
+                return False
+
             if request != self._weather_request:
-                return
+                return False
             self.weather = fresh
             self.error_message = None
             self.is_loading = False
-            save_state(self.settings, self.weather)
-        except NetworkError as exc:
-            if request != self._weather_request:
-                return
-            self.is_loading = False
-            # Only show full-screen error on first run (no cached JSON yet)
-            if self.weather is None:
-                self.error_message = str(exc)
-        self.render()
+            if selected_location is not None:
+                self._cleared_recents = None
+                self.settings.remember_location(fresh.location)
+            save_state(self.settings, fresh)
+            self._weather_retrying = False
+            self._next_weather_refresh = monotonic() + WEATHER_REFRESH_INTERVAL
+            self._weather_wakeup.set()
+            return True
 
     async def _on_manual_refresh(self) -> None:
         await self._refresh_weather("gesture")
+
+    async def _on_lifecycle_change(self, event: ft.AppLifecycleStateChangeEvent) -> None:
+        if event.state != ft.AppLifecycleState.RESUME:
+            return
+        if self._weather_retrying:
+            self._refresh_soon()
+        if self.weather is not None and (
+            int(self.weather.local_now.timestamp() // 3600) != self._rendered_weather_hour
+        ):
+            self.render()
 
     async def _on_refresh_button(self) -> None:
         await self._refresh_weather("button")
@@ -306,37 +392,17 @@ class AtmoScopeApp:
         try:
             if trigger == "button":
                 self.render()
-
-            if self.weather is None:
-                location = await detect_location_by_ip()
-            else:
-                location = self.weather.location
-
-            fresh = await fetch_weather(location)
-            if request != self._weather_request:
-                return
-            self.weather = fresh
-            self.error_message = None
-            save_state(self.settings, self.weather)
-            needs_render = True
-        except NetworkError as exc:
-            if request != self._weather_request:
-                return
-            if self.weather is None:
-                self.error_message = str(exc)
-                needs_render = True
-            else:
-                self._show_error_banner(str(exc))
+            needs_render = await self._sync_weather(request) or needs_render
         finally:
             self._manual_refresh_trigger = None
             if needs_render:
                 self.render()
 
-    def _on_retry(self) -> None:
+    async def _on_retry(self) -> None:
         self.is_loading = True
         self.error_message = None
         self.render()
-        self.page.run_task(self._initial_sync)
+        self._refresh_soon()
 
     def _queue_search(self, bar: ft.SearchBar, delay: float = 0) -> None:
         self._search_request += 1
@@ -511,26 +577,8 @@ class AtmoScopeApp:
         if self.weather is None:
             self.is_loading = True
             self.render()
-        try:
-            fresh = await fetch_weather(location)
-            if request != self._weather_request:
-                return
-            self.weather = fresh
-            self.error_message = None
-            self.is_loading = False
-            self._cleared_recents = None
-            self.settings.remember_location(fresh.location)
-            save_state(self.settings, self.weather)
+        if await self._sync_weather(request, selected_location=location):
             self.render()
-        except NetworkError as exc:
-            if request != self._weather_request:
-                return
-            self.is_loading = False
-            if self.weather is None:
-                self.error_message = str(exc)
-                self.render()
-            else:
-                self._show_error_banner(str(exc))
 
     def _go_forecast(self) -> None:
         if self.weather is None:

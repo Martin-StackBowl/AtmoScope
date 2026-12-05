@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, fields
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 @dataclass
@@ -178,18 +180,96 @@ class WeatherData:
     daily: list[DailyForecastItem] = field(default_factory=list)
     fetched_at_iso: str = ""
     current_hour_index: int = 0
+    forecast_timezone: str = ""
+    utc_offset_seconds: int | None = None
+    current_time_iso: str | None = None
+
+    @property
+    def local_timezone(self) -> tzinfo:
+        name = self.forecast_timezone or self.location.timezone
+        if name and name != "auto":
+            try:
+                return ZoneInfo(name)
+            except ZoneInfoNotFoundError:
+                pass
+        return timezone(timedelta(seconds=self.utc_offset_seconds or 0))
+
+    @property
+    def local_now(self) -> datetime:
+        return datetime.now(self.local_timezone)
+
+    def forecast_time(self, timestamp: str) -> datetime:
+        """Convert the API response’s fixed-offset timestamp to the location’s clock."""
+        moment = datetime.fromisoformat(timestamp)
+        if moment.tzinfo is None:
+            if self.utc_offset_seconds is None:
+                return moment.replace(tzinfo=self.local_timezone)
+            moment = moment.replace(tzinfo=timezone(timedelta(seconds=self.utc_offset_seconds)))
+        return moment.astimezone(self.local_timezone)
+
+    def clock_label(self, timestamp: str) -> str:
+        moment = self.forecast_time(timestamp)
+        if moment.utcoffset() != moment.replace(fold=1 - moment.fold).utcoffset():
+            return f"{moment:%H:%M %Z}"
+        return f"{moment:%H:%M}"
+
+    def hour_start(self, timestamp: str) -> datetime:
+        end = self.forecast_time(timestamp)
+        return (end.astimezone(timezone.utc) - timedelta(hours=1)).astimezone(end.tzinfo)
+
+    def hour_window(self, timestamp: str) -> str:
+        end = self.forecast_time(timestamp)
+        start = self.hour_start(timestamp)
+        if start.utcoffset() != end.utcoffset():
+            return f"{start:%H:%M %Z}–{end:%H:%M %Z}"
+        if start.date() != end.date():
+            return f"{start:%H:%M}–{end:%a %H:%M}"
+        return f"{start:%H:%M}–{end:%H:%M}"
+
+    @property
+    def current_valid_at(self) -> datetime | None:
+        if self.current_time_iso:
+            return self.forecast_time(self.current_time_iso)
+        if 0 <= self.current_hour_index < len(self.hourly) and len(self.current.updated_at) == 5:
+            day = self.hourly[self.current_hour_index].time_iso[:10]
+            return self.forecast_time(f"{day}T{self.current.updated_at}")
+        return None
+
+    @staticmethod
+    def date_label(day: str, today: date) -> str:
+        forecast_date = date.fromisoformat(day)
+        if forecast_date == today:
+            return "Today"
+        if forecast_date < today:
+            return f"{forecast_date:%a} {forecast_date.day} {forecast_date:%b}"
+        return f"{forecast_date:%a}"
+
+    def upcoming_hours(self, now: datetime, *, ending_today: bool = False) -> list[HourlyForecastItem]:
+        today = now.date()
+        hours = []
+        for hour in self.hourly:
+            end = self.forecast_time(hour.time_iso)
+            if end.timestamp() <= now.timestamp():
+                continue
+            crosses_midnight = ending_today and self.hour_start(hour.time_iso).date() == today
+            if end.date() == today or crosses_midnight:
+                hours.append(hour)
+        return hours
+
+    def hours_on_date(self, day: date, *, by_interval: bool = False) -> list[HourlyForecastItem]:
+        read_time = self.hour_start if by_interval else self.forecast_time
+        return [hour for hour in self.hourly if read_time(hour.time_iso).date() == day]
+
+    def hours_in_date(self, day: date) -> float:
+        zone = self.local_timezone
+        midnight = datetime.combine(day, datetime.min.time(), zone)
+        tomorrow = datetime.combine(day + timedelta(days=1), datetime.min.time(), zone)
+        return (tomorrow.timestamp() - midnight.timestamp()) / 3600
 
     @property
     def remaining_today(self) -> list[HourlyForecastItem]:
-        """Slots after the current one on the same local forecast date."""
-        if not 0 <= self.current_hour_index < len(self.hourly):
-            return []
-        local_date = self.hourly[self.current_hour_index].time_iso[:10]
-        return [
-            hour
-            for hour in self.hourly[self.current_hour_index + 1 :]
-            if hour.time_iso[:10] == local_date
-        ]
+        """Upcoming point-in-time readings before local midnight."""
+        return self.upcoming_hours(self.local_now)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -199,6 +279,9 @@ class WeatherData:
             "daily": [item.to_dict() for item in self.daily],
             "fetched_at_iso": self.fetched_at_iso,
             "current_hour_index": self.current_hour_index,
+            "forecast_timezone": self.forecast_timezone,
+            "utc_offset_seconds": self.utc_offset_seconds,
+            "current_time_iso": self.current_time_iso,
         }
 
     @classmethod
@@ -210,6 +293,9 @@ class WeatherData:
             daily=[DailyForecastItem.from_dict(x) for x in data.get("daily", [])],
             fetched_at_iso=str(data.get("fetched_at_iso", "")),
             current_hour_index=int(data.get("current_hour_index", 0)),
+            forecast_timezone=str(data.get("forecast_timezone", "")),
+            utc_offset_seconds=data.get("utc_offset_seconds"),
+            current_time_iso=data.get("current_time_iso"),
         )
 
 

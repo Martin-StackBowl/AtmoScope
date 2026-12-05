@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Test the 13 dp forecast droplet and left-aligned precipitation percentages.
+# Test forecast timing, automatic weather reconnect, and the Home update timestamp.

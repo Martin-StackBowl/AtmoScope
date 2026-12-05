@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Awaitable, Callable, Optional
 
 import flet as ft
 
 from models import AppSettings, WeatherData
 from services.storage import format_temp
+from services.weather_api import uv_category, wmo_to_info
 from ui.theme import ThemePalette
 from ui.widgets import app_logo, weather_detail_card, weather_hero_card, weather_icon
 
@@ -35,9 +36,12 @@ def build_home_view(
     on_refresh: Callable[[], Awaitable[None]],
     on_refresh_button: Callable[[], Awaitable[None]],
     is_refreshing_from_button: bool,
-    on_retry: Callable[[], None],
+    on_retry: Callable[[], Awaitable[None]],
 ) -> ft.Control:
     """Build the scrollable, pull-to-refresh Home screen."""
+
+    async def retry(_: ft.ControlEvent) -> None:
+        await on_retry()
 
     if is_refreshing_from_button:
         refresh_button = ft.Container(
@@ -194,7 +198,7 @@ def build_home_view(
                                     weight=ft.FontWeight.W_600,
                                 ),
                                 bgcolor=palette.pill_selected_bg,
-                                on_click=lambda _: on_retry(),
+                                on_click=retry,
                             ),
                         ],
                     ),
@@ -204,21 +208,37 @@ def build_home_view(
         loc = weather.location
         cur = weather.current
         unit = settings.unit
+        now = weather.local_now
+        valid_at = weather.current_valid_at
+        valid_label = ""
+        if valid_at:
+            valid_label = (
+                f"Updated {valid_at:%H:%M}" if valid_at.date() == now.date()
+                else f"Updated {valid_at:%a %H:%M}"
+            )
+        upcoming = weather.upcoming_hours(now)
+        interval_hours = weather.upcoming_hours(now, ending_today=True)
+        active_interval = interval_hours[0] if interval_hours else None
+        if active_interval and weather.hour_start(active_interval.time_iso).timestamp() > now.timestamp():
+            active_interval = None
+        chance = active_interval.precipitation_probability if active_interval else None
+        uv = active_interval.uv_index if active_interval else None
+        interval_caption = weather.hour_window(active_interval.time_iso) if active_interval else None
+        condition, icon = wmo_to_info(cur.weather_code, cur.is_day)
 
         location_sub = []
         if loc.country:
             location_sub.append(
                 ft.TextSpan(loc.country, style=ft.TextStyle(weight=ft.FontWeight.W_500))
             )
-        location_sub.append(
-            ft.TextSpan(f"{' · ' if loc.country else ''}Updated {cur.updated_at}")
-        )
+        if valid_label:
+            location_sub.append(ft.TextSpan(f"{' · ' if loc.country else ''}{valid_label}"))
 
         hero_card = weather_hero_card(
             palette,
-            icon_key=cur.icon_key,
+            icon_key=icon,
             temperature=format_temp(cur.temperature_c, unit),
-            condition=cur.condition,
+            condition=condition,
             feels_like=f"Feels like {format_temp(cur.apparent_temperature_c, unit)}",
             header=ft.Column(
                 spacing=2,
@@ -286,7 +306,7 @@ def build_home_view(
         )
 
         hourly_cards: list[ft.Control] = []
-        for item in weather.remaining_today[:4]:
+        for item in upcoming[:4]:
             hourly_cards.append(
                 ft.Container(
                     expand=True,
@@ -301,7 +321,7 @@ def build_home_view(
                         spacing=10,
                         controls=[
                             ft.Text(
-                                item.hour_label,
+                                weather.clock_label(item.time_iso),
                                 size=12,
                                 weight=ft.FontWeight.W_600,
                                 color=palette.text_secondary,
@@ -328,16 +348,11 @@ def build_home_view(
             today_preview = ft.Row(spacing=10, controls=hourly_cards)
         else:
             today_preview = ft.Text(
-                "No remaining hourly forecasts today.",
+                "See the precipitation forecast below."
+                if chance is not None else "No upcoming hourly forecasts for today.",
                 size=13,
                 color=palette.text_secondary,
             )
-
-        chance_caption = None
-        if cur.precipitation_end and cur.precipitation_probability is not None:
-            end = datetime.fromisoformat(cur.precipitation_end)
-            start = end - timedelta(hours=1)
-            chance_caption = f"{start:%H:%M} to {end:%H:%M}"
 
         # Weather details 2x2 grid
         details_section = ft.Column(
@@ -357,15 +372,16 @@ def build_home_view(
                             ft.Icons.WB_SUNNY_OUTLINED,
                             palette.sun,
                             "UV index",
-                            cur.uv_label,
+                            ("0" if uv == 0 else uv_category(uv)) if uv is not None else "—",
+                            interval_caption if uv is not None else None,
                         ),
                         weather_detail_card(
                             palette,
                             ft.Icons.WATER_DROP_ROUNDED,
                             palette.cloud,
                             "Precipitation chance",
-                            f"{cur.precipitation_probability:.0f}%" if cur.precipitation_probability is not None else "—",
-                            chance_caption,
+                            f"{chance:.0f}%" if chance is not None else "—",
+                            interval_caption if chance is not None else None,
                         ),
                     ],
                 ),
