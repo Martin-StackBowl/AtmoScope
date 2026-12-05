@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Awaitable, Callable, Optional
 
 import flet as ft
@@ -333,6 +333,28 @@ def build_home_view(
                 color=palette.text_secondary,
             )
 
+        # The probability belongs to the hourly slot ending at this timestamp.
+        chance_hour = next(
+            (hour for hour in weather.hourly if hour.time_iso[:16] == cur.precipitation_end),
+            None,
+        )
+        chance_label = "Rain chance"
+        chance_icon = ft.Icons.WATER_DROP_ROUNDED
+        if chance_hour is not None:
+            snow = chance_hour.weather_code in (71, 73, 75, 77, 85, 86)
+            snowfall = (chance_hour.snowfall_cm or 0) > 0
+            freezing = chance_hour.weather_code in (56, 57, 66, 67)
+            if snow or snowfall or freezing or chance_hour.weather_code == -1:
+                chance_label = "Precipitation chance"
+            if snow and not ((chance_hour.rain_mm or 0) > 0 or (chance_hour.showers_mm or 0) > 0):
+                chance_icon = ft.Icons.AC_UNIT
+
+        chance_caption = None
+        if cur.precipitation_end and cur.precipitation_probability is not None:
+            end = datetime.fromisoformat(cur.precipitation_end)
+            start = end - timedelta(hours=1)
+            chance_caption = f"{start:%H:%M} to {end:%H:%M}"
+
         # Weather details 2x2 grid
         details_section = ft.Column(
             spacing=10,
@@ -355,11 +377,11 @@ def build_home_view(
                         ),
                         weather_detail_card(
                             palette,
-                            ft.Icons.WATER_DROP_ROUNDED,
+                            chance_icon,
                             palette.cloud,
-                            "Precip. chance",
+                            chance_label,
                             f"{cur.precipitation_probability:.0f}%" if cur.precipitation_probability is not None else "—",
-                            f"Hour to {cur.precipitation_end[11:16]}" if cur.precipitation_end else None,
+                            chance_caption,
                         ),
                     ],
                 ),
