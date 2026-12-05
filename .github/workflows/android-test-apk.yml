@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Test precipitation chance, daily condition labels, and missing forecast data.
+# Test the 13 dp forecast droplet and left-aligned precipitation percentages.

@@ -179,7 +179,7 @@ def build_forecast_view(
         chance_icon = None
         chance_text = None
         if rain_chance is not None:
-            chance_icon = ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=14, color=palette.accent)
+            chance_icon = ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=13, color=palette.accent)
             chance_text = ft.Text(
                 f"{rain_chance:.0f}%",
                 size=12,
@@ -188,8 +188,8 @@ def build_forecast_view(
                 no_wrap=True,
             )
         cells: list[ft.Control] = [
-            ft.Container(width=rain_icon_width, alignment=ft.Alignment.CENTER, content=chance_icon),
-            ft.Container(width=rain_value_width, alignment=ft.Alignment.CENTER, content=chance_text),
+            ft.Container(width=rain_icon_width, alignment=ft.Alignment.CENTER_RIGHT, content=chance_icon),
+            ft.Container(width=rain_value_width, alignment=ft.Alignment.CENTER_LEFT, content=chance_text),
             ft.Container(
                 width=weather_icon_width,
                 height=34,
