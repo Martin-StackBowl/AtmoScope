@@ -333,22 +333,6 @@ def build_home_view(
                 color=palette.text_secondary,
             )
 
-        # The probability belongs to the hourly slot ending at this timestamp.
-        chance_hour = next(
-            (hour for hour in weather.hourly if hour.time_iso[:16] == cur.precipitation_end),
-            None,
-        )
-        chance_label = "Rain chance"
-        chance_icon = ft.Icons.WATER_DROP_ROUNDED
-        if chance_hour is not None:
-            snow = chance_hour.weather_code in (71, 73, 75, 77, 85, 86)
-            snowfall = (chance_hour.snowfall_cm or 0) > 0
-            freezing = chance_hour.weather_code in (56, 57, 66, 67)
-            if snow or snowfall or freezing or chance_hour.weather_code == -1:
-                chance_label = "Precipitation chance"
-            if snow and not ((chance_hour.rain_mm or 0) > 0 or (chance_hour.showers_mm or 0) > 0):
-                chance_icon = ft.Icons.AC_UNIT
-
         chance_caption = None
         if cur.precipitation_end and cur.precipitation_probability is not None:
             end = datetime.fromisoformat(cur.precipitation_end)
@@ -377,9 +361,9 @@ def build_home_view(
                         ),
                         weather_detail_card(
                             palette,
-                            chance_icon,
+                            ft.Icons.WATER_DROP_ROUNDED,
                             palette.cloud,
-                            chance_label,
+                            "Precipitation chance",
                             f"{cur.precipitation_probability:.0f}%" if cur.precipitation_probability is not None else "—",
                             chance_caption,
                         ),
