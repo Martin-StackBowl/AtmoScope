@@ -122,13 +122,16 @@ def _forecast_quick_view(
                             ),
                         ],
                     ),
-                    ft.FilledButton(
-                        "View full forecast",
-                        width=float("inf"),
-                        height=44,
-                        bgcolor=palette.pill_selected_bg,
-                        color=palette.pill_selected_text,
-                        on_click=on_open_details,
+                    ft.Container(
+                        padding=ft.Padding.only(top=6),
+                        content=ft.FilledButton(
+                            "View full forecast",
+                            width=float("inf"),
+                            height=44,
+                            bgcolor=palette.pill_selected_bg,
+                            color=palette.pill_selected_text,
+                            on_click=on_open_details,
+                        ),
                     ),
                 ],
             ),
@@ -152,9 +155,8 @@ def build_forecast_view(
     unit = settings.unit
     now = weather.local_now
     active_row: ft.Container | None = None
-    card_padding = 6
+    card_vertical_padding = 6
     content_inset = 16
-    row_side_padding = content_inset - card_padding
 
     def row_summary(title: str, condition: str) -> ft.Column:
         return ft.Column(
@@ -258,8 +260,7 @@ def build_forecast_view(
             page.show_dialog(sheet)
 
         row = ft.Container(
-            padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=14),
-            border_radius=18,
+            padding=ft.Padding.symmetric(horizontal=content_inset, vertical=14),
             bgcolor=ft.Colors.TRANSPARENT,
             ink=True,
             on_click=select,
@@ -332,15 +333,12 @@ def build_forecast_view(
     if selected_tab == "hourly":
         section_title = "Hourly forecast"
         hourly_list = weather.upcoming_hours(now)
-        interval_hours = weather.upcoming_hours(now, ending_today=True)
-        midnight = next((hour for hour in interval_hours
-                         if weather.forecast_time(hour.time_iso).date() != now.date()), None)
         if not hourly_list:
             rows.append(
                 ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=18),
+                    padding=ft.Padding.symmetric(horizontal=content_inset, vertical=18),
                     content=ft.Text(
-                        "No more temperature readings before midnight." if midnight else "No upcoming hourly forecasts for today.",
+                        "No upcoming hourly forecasts for today.",
                         size=13,
                         color=palette.text_secondary,
                     ),
@@ -378,22 +376,10 @@ def build_forecast_view(
             if idx < len(hourly_list) - 1:
                 rows.append(
                     ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=row_side_padding),
+                        padding=ft.Padding.symmetric(horizontal=content_inset),
                         content=ft.Divider(height=1, color=palette.divider),
                     )
                 )
-        if midnight:
-            chance = midnight.precipitation_probability
-            chance_label = f"{chance:.0f}%" if chance is not None else "unavailable"
-            end = weather.forecast_time(midnight.time_iso)
-            window = "through midnight" if (end.hour, end.minute) == (0, 0) else weather.hour_window(midnight.time_iso)
-            rows.extend([
-                ft.Container(padding=ft.Padding.symmetric(horizontal=row_side_padding), content=ft.Divider(height=1, color=palette.divider)),
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=row_side_padding, vertical=14),
-                    content=ft.Text(f"Precipitation chance {window}: {chance_label}", size=12, color=palette.text_secondary),
-                ),
-            ])
     else:
         upcoming_days = [item for item in weather.daily if item.date_iso >= now.date().isoformat()]
         days = upcoming_days or weather.daily
@@ -433,7 +419,7 @@ def build_forecast_view(
             if idx < len(days) - 1:
                 rows.append(
                     ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=row_side_padding),
+                        padding=ft.Padding.symmetric(horizontal=content_inset),
                         content=ft.Divider(height=1, color=palette.divider),
                     )
                 )
@@ -441,8 +427,9 @@ def build_forecast_view(
     section_heading = ft.Text(section_title, size=17, weight=ft.FontWeight.BOLD, color=palette.text_primary)
 
     forecast_card = ft.Container(
-        padding=ft.Padding.all(card_padding),
+        padding=ft.Padding.symmetric(vertical=card_vertical_padding),
         border_radius=24,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         bgcolor=palette.card_bg,
         border=ft.Border.all(1, palette.card_border),
         content=ft.Column(spacing=0, controls=rows),

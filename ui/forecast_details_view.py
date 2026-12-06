@@ -134,12 +134,12 @@ def build_forecast_details_view(
     def heading(value: str, size: int = 17) -> ft.Text:
         return ft.Text(value, size=size, weight=ft.FontWeight.BOLD, color=palette.text_primary)
 
-    def surface(*controls: ft.Control) -> ft.Container:
+    def surface(*controls: ft.Control, padding: int | ft.Padding = 16) -> ft.Container:
         return ft.Container(
             bgcolor=palette.card_bg,
             border=ft.Border.all(1, palette.card_border),
             border_radius=22,
-            padding=16,
+            padding=padding,
             content=ft.Column(spacing=12, controls=list(controls)),
         )
 
@@ -215,7 +215,7 @@ def build_forecast_details_view(
                 content=content,
                 height=48,
                 alignment=ft.Alignment.CENTER_LEFT if pinned else ft.Alignment.CENTER,
-                padding=ft.Padding.symmetric(horizontal=8),
+                padding=ft.Padding.only(left=16 if pinned else 8, right=8),
                 border=ft.Border.only(top=ft.BorderSide(1, palette.divider)),
             )
 
@@ -227,15 +227,15 @@ def build_forecast_details_view(
             header_height = 98
             hour_width = 66
             pinned_cells = [
-                ft.Container(height=header_height, padding=8, content=ft.Column(
+                ft.Container(height=header_height, padding=ft.Padding.only(left=16, top=8, right=8, bottom=8), content=ft.Column(
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    controls=[label("Hour"), label(f"Temp. {temperature_unit}")],
+                    controls=[label("Hour"), label(f"Temp. ({temperature_unit})")],
                 )),
             ]
             for name, symbol, _ in rows:
                 lines = [label(name)]
                 if symbol:
-                    lines.append(secondary(symbol, 12))
+                    lines.append(secondary(f"({symbol})", 12))
                 pinned_cells.append(metric_cell(ft.Column(
                     tight=True, spacing=0, controls=lines,
                 ), pinned=True))
@@ -285,13 +285,13 @@ def build_forecast_details_view(
                     ),
                 ))
 
+            edge = ft.BorderSide(1, palette.card_border)
             table = ft.Container(
-                bgcolor=palette.bg_top, border_radius=14,
-                border=ft.Border.all(1, palette.card_border),
-                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                bgcolor=palette.bg_top,
+                border=ft.Border.only(top=edge, bottom=edge),
                 content=ft.Row(spacing=0, controls=[
                     ft.Container(
-                        width=90, bgcolor=palette.card_bg,
+                        width=98, bgcolor=palette.card_bg,
                         border=ft.Border.only(right=ft.BorderSide(1, palette.divider)),
                         content=ft.Column(spacing=0, controls=pinned_cells),
                     ),
@@ -299,8 +299,11 @@ def build_forecast_details_view(
                 ]),
             )
             detail.content = ft.Column(spacing=8, controls=[
-                segmented_control(options=modes, selected_value=mode, on_select=change_mode,
-                                  palette=palette, height=36),
+                ft.Container(
+                    padding=ft.Padding.symmetric(horizontal=16),
+                    content=segmented_control(options=modes, selected_value=mode, on_select=change_mode,
+                                              palette=palette, height=36),
+                ),
                 table,
             ])
 
@@ -309,7 +312,11 @@ def build_forecast_details_view(
             detail.update()
 
         render_hours("weather")
-        return surface(heading(title), detail)
+        return surface(
+            ft.Container(padding=ft.Padding.symmetric(horizontal=16), content=heading(title)),
+            detail,
+            padding=ft.Padding.symmetric(vertical=16),
+        )
 
     if isinstance(item, HourlyForecastItem):
         moment = weather.forecast_time(item.time_iso)
@@ -470,6 +477,13 @@ def _daily_sections(
             f"{_number(peak_rain.precipitation_probability, '%')} · {weather.hour_window(peak_rain.time_iso)}"
             if peak_rain else _number(max(probabilities, default=None), "%"),
         ))
+    final_hour = rain_hours[-1] if today and rain_hours else None
+    if (final_hour is not None and final_hour is not peak_rain
+            and weather.forecast_time(final_hour.time_iso).date() != day):
+        timing.append((
+            f"Chance · {weather.hour_window(final_hour.time_iso)}",
+            _number(final_hour.precipitation_probability, "%"),
+        ))
     if wettest:
         timing.append((
             "Wettest hour",
@@ -479,7 +493,7 @@ def _daily_sections(
     if storms:
         timing.append(("Thunderstorms", ", ".join(storms)))
     if timing:
-        panels.append(section("Precipitation through midnight" if today else "Precipitation timing", timing))
+        panels.append(section("Precipitation timing", timing))
 
     wind = [
         ("Maximum wind speed", _number(item.wind_speed_max_kmh, " km/h")),

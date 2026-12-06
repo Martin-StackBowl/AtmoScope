@@ -213,7 +213,6 @@ def build_home_view(
             active_interval = None
         chance = active_interval.precipitation_probability if active_interval else None
         uv = active_interval.uv_index if active_interval else None
-        interval_caption = weather.hour_window(active_interval.time_iso) if active_interval else None
         condition, icon = wmo_to_info(cur.weather_code, cur.is_day)
 
         location_sub = []
@@ -338,13 +337,11 @@ def build_home_view(
             today_preview = ft.Row(spacing=10, controls=hourly_cards)
         else:
             today_preview = ft.Text(
-                "See the precipitation forecast below."
-                if chance is not None else "No upcoming hourly forecasts for today.",
+                "No upcoming hourly forecasts for today.",
                 size=13,
                 color=palette.text_secondary,
             )
 
-        # Weather details 2x2 grid
         details_section = ft.Column(
             spacing=10,
             controls=[
@@ -353,27 +350,6 @@ def build_home_view(
                     size=18,
                     weight=ft.FontWeight.BOLD,
                     color=palette.text_primary,
-                ),
-                ft.Row(
-                    spacing=10,
-                    controls=[
-                        weather_detail_card(
-                            palette,
-                            ft.Icons.WB_SUNNY_OUTLINED,
-                            palette.sun,
-                            "UV index",
-                            ("0" if uv == 0 else uv_category(uv)) if uv is not None else "—",
-                            interval_caption if uv is not None else None,
-                        ),
-                        weather_detail_card(
-                            palette,
-                            ft.Icons.WATER_DROP_ROUNDED,
-                            palette.cloud,
-                            "Precipitation chance",
-                            f"{chance:.0f}%" if chance is not None else "—",
-                            interval_caption if chance is not None else None,
-                        ),
-                    ],
                 ),
                 ft.Row(
                     spacing=10,
@@ -394,15 +370,34 @@ def build_home_view(
                         ),
                     ],
                 ),
+                ft.Row(
+                    spacing=10,
+                    controls=[
+                        weather_detail_card(
+                            palette,
+                            ft.Icons.WB_SUNNY_OUTLINED,
+                            palette.sun,
+                            "UV index",
+                            ("0" if uv == 0 else uv_category(uv)) if uv is not None else "—",
+                        ),
+                        weather_detail_card(
+                            palette,
+                            ft.Icons.WATER_DROP_ROUNDED,
+                            palette.cloud,
+                            "Precipitation chance",
+                            f"{chance:.0f}%" if chance is not None else "—",
+                        ),
+                    ],
+                ),
             ],
         )
 
         body_controls.extend(
             [
                 hero_card,
+                details_section,
                 today_header,
                 today_preview,
-                details_section,
                 ft.Container(
                     padding=ft.Padding.only(top=4, bottom=12),
                     alignment=ft.Alignment.CENTER,
