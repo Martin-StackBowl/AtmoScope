@@ -8,7 +8,7 @@ import flet as ft
 
 from models import AppSettings
 from ui.theme import ThemePalette
-from ui.widgets import app_logo, segmented_control
+from ui.widgets import app_logo, navigation_top_bar, scroll_edge_divider, segmented_control
 
 
 def build_settings_view(
@@ -20,29 +20,6 @@ def build_settings_view(
     on_back: Callable[[], None],
 ) -> ft.Control:
     """Build the full-page Settings screen."""
-
-    top_bar = ft.Row(
-        spacing=10,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        controls=[
-            ft.IconButton(
-                icon=ft.Icons.ARROW_BACK_ROUNDED,
-                icon_color=palette.text_primary,
-                icon_size=24,
-                bgcolor=palette.header_button_bg,
-                width=44,
-                height=44,
-                tooltip="Back to Home",
-                on_click=lambda _: on_back(),
-            ),
-            ft.Text(
-                "Preferences",
-                size=20,
-                weight=ft.FontWeight.BOLD,
-                color=palette.text_primary,
-            ),
-        ],
-    )
 
     # ── Appearance ────────────────────────────────────────────────────────────
     appearance_section = ft.Container(
@@ -207,11 +184,8 @@ def build_settings_view(
         content=ft.Column(
             spacing=0,
             controls=[
-                ft.Container(
-                    padding=ft.Padding.only(left=16, right=16, top=16),
-                    bgcolor=palette.bg_top,
-                    content=top_bar,
-                ),
+                navigation_top_bar("Preferences", palette, on_back, back_tooltip="Back to Home"),
+                scroll_edge_divider(scroll_list, palette),
                 scroll_list,
             ],
         ),

@@ -12,7 +12,7 @@ from models import DailyForecastItem, ForecastItem, HourlyForecastItem, WeatherD
 from services.storage import format_temp
 from services.weather_api import THUNDERSTORM_CODES, daily_condition, uv_category, wmo_to_info
 from ui.theme import ThemePalette
-from ui.widgets import segmented_control, weather_hero_card, weather_icon
+from ui.widgets import navigation_top_bar, scroll_edge_divider, segmented_control, weather_hero_card, weather_icon
 
 
 def _number(value: float | None, unit: str, decimals: int = 0) -> str:
@@ -245,8 +245,13 @@ def build_forecast_details_view(
                 *(metric_label(name, symbol) for name, symbol, _ in rows),
             ]
 
+            column_separator = ft.BoxDecoration(
+                border=ft.Border.only(
+                    left=ft.BorderSide(1, ft.Colors.with_opacity(0.55, palette.divider)),
+                ),
+            )
             columns = []
-            for hour in hours:
+            for index, hour in enumerate(hours):
                 moment = weather.forecast_time(hour.time_iso)
                 time = weather.clock_label(hour.time_iso)
                 if selected and moment.date() != weather.forecast_time(selected).date():
@@ -278,6 +283,7 @@ def build_forecast_details_view(
                     exclude_semantics=True, container=True,
                     content=ft.Container(
                         width=hour_width, bgcolor=palette.header_button_bg if is_selected else None,
+                        foreground_decoration=column_separator if index > 0 else None,
                         content=ft.Column(spacing=0, controls=cells),
                     ),
                 ))
@@ -334,21 +340,6 @@ def build_forecast_details_view(
             else "Feels-like range unavailable"
         )
 
-    top_bar = ft.Row(
-        spacing=10,
-        controls=[
-            ft.IconButton(
-                icon=ft.Icons.ARROW_BACK_ROUNDED,
-                icon_color=palette.text_primary,
-                bgcolor=palette.header_button_bg,
-                width=44,
-                height=44,
-                tooltip="Back to forecast",
-                on_click=lambda _: on_back(),
-            ),
-            heading("Full forecast", 20),
-        ],
-    )
     controls: list[ft.Control] = [
         weather_hero_card(
             palette,
@@ -416,21 +407,19 @@ def build_forecast_details_view(
     controls.append(
         ft.Container(alignment=ft.Alignment.CENTER, content=secondary("Powered by Open-Meteo", 12))
     )
+    scroll_list = ft.ListView(expand=True, spacing=14, padding=16, controls=controls)
     return ft.Column(
         expand=True,
         spacing=0,
         controls=[
-            ft.Container(
-                padding=ft.Padding.only(left=16, right=16, top=16),
-                bgcolor=palette.bg_top,
-                content=top_bar,
-            ),
+            navigation_top_bar("Full forecast", palette, on_back, back_tooltip="Back to forecast"),
+            scroll_edge_divider(scroll_list, palette),
             ft.RefreshIndicator(
                 expand=True,
                 color=palette.accent,
                 bgcolor=palette.card_bg,
                 on_refresh=on_refresh,
-                content=ft.ListView(expand=True, spacing=14, padding=16, controls=controls),
+                content=scroll_list,
             ),
         ],
     )

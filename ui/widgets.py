@@ -240,6 +240,64 @@ def app_logo(palette: ThemePalette, size: float = 44) -> ft.Control:
     )
 
 
+def navigation_top_bar(
+    title: str,
+    palette: ThemePalette,
+    on_back: Callable[[], None],
+    *,
+    back_tooltip: str,
+    bottom_padding: int = 0,
+    title_size: int = 20,
+    title_weight: ft.FontWeight = ft.FontWeight.BOLD,
+    title_max_lines: int = 1,
+) -> ft.Container:
+    return ft.Container(
+        padding=ft.Padding.only(top=16, right=16, bottom=bottom_padding),
+        bgcolor=palette.bg_top,
+        content=ft.Row(
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.IconButton(
+                    icon=ft.Icons.ARROW_BACK_ROUNDED,
+                    icon_color=palette.text_primary,
+                    icon_size=24,
+                    width=48,
+                    height=48,
+                    alignment=ft.Alignment.CENTER_LEFT,
+                    # The icon glyph has 3 dp of space inside its left edge.
+                    padding=ft.Padding.only(left=13),
+                    tooltip=back_tooltip,
+                    on_click=lambda _: on_back(),
+                ),
+                ft.Text(
+                    title,
+                    expand=True,
+                    size=title_size,
+                    weight=title_weight,
+                    color=palette.text_primary,
+                    max_lines=title_max_lines,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                ),
+            ],
+        ),
+    )
+
+
+def scroll_edge_divider(scroll_list: ft.ListView, palette: ThemePalette) -> ft.Container:
+    """Show the header edge once the list has scrolled past its top padding."""
+    divider = ft.Container(height=1, bgcolor=palette.divider, opacity=0)
+
+    async def update_divider(event: ft.OnScrollEvent) -> None:
+        opacity = 1 if event.pixels - event.min_scroll_extent >= 16 else 0
+        if divider.opacity != opacity:
+            divider.opacity = opacity
+            divider.update()
+
+    scroll_list.on_scroll = update_divider
+    return divider
+
+
 def segmented_control(
     options: list[tuple[str, str]],
     selected_value: str,

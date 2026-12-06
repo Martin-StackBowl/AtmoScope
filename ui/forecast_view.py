@@ -12,7 +12,7 @@ from models import AppSettings, ForecastItem, HourlyForecastItem, WeatherData
 from services.weather_api import daily_condition, wmo_to_info
 from services.storage import format_temp
 from ui.theme import ThemePalette
-from ui.widgets import segmented_control, weather_detail_card, weather_icon
+from ui.widgets import navigation_top_bar, scroll_edge_divider, segmented_control, weather_detail_card, weather_icon
 
 
 def _forecast_quick_view(
@@ -150,8 +150,6 @@ def build_forecast_view(
     on_back: Callable[[], None],
     on_refresh: Callable[[], Awaitable[None]],
     on_open_details: Callable[[ForecastItem], None],
-    header_scroll: float = 0,
-    on_header_scroll: Callable[[float], None] | None = None,
 ) -> ft.Control:
     """Build the scrollable, pull-to-refresh Forecast screen."""
     unit = settings.unit
@@ -278,47 +276,11 @@ def build_forecast_view(
         )
         return accessible_row
 
-    top_bar = ft.Row(
-        spacing=10,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        controls=[
-            ft.IconButton(
-                icon=ft.Icons.ARROW_BACK_ROUNDED,
-                icon_color=palette.text_primary,
-                icon_size=24,
-                bgcolor=palette.header_button_bg,
-                width=44,
-                height=44,
-                tooltip="Back to Home",
-                on_click=lambda _: on_back(),
-            ),
-            ft.Text(
-                "Forecast",
-                size=20,
-                weight=ft.FontWeight.BOLD,
-                color=palette.text_primary,
-            ),
-        ],
-    )
-
-    heading = ft.Text(
-        weather.location.name,
-        size=20,
-        weight=ft.FontWeight.BOLD,
-        color=palette.text_primary,
-        max_lines=2,
-        overflow=ft.TextOverflow.ELLIPSIS,
-    )
-
-    location_height = 52
-    toggle_height = 46
-    toggle_bottom_padding = 8
     tab_toggle = segmented_control(
         options=[("hourly", "Today"), ("daily", "7 days")],
         selected_value=selected_tab,
         on_select=on_tab_change,
         palette=palette,
-        height=toggle_height,
         bgcolor=palette.card_bg,
     )
 
@@ -428,38 +390,11 @@ def build_forecast_view(
         content=ft.Column(spacing=0, controls=rows),
     )
 
-    location_slot = ft.Container(
-        height=location_height - header_scroll,
-        visible=header_scroll < location_height,
-        content=ft.Stack(controls=[
-            ft.Container(
-                top=0, left=16, right=16, height=location_height,
-                alignment=ft.Alignment.CENTER_LEFT,
-                content=heading,
-            ),
-        ]),
-    )
-
-    async def collapse_location(event: ft.OnScrollEvent) -> None:
-        offset = min(location_height, max(0, event.pixels - event.min_scroll_extent))
-        visible_height = location_height - offset
-        if location_slot.height != visible_height:
-            location_slot.height = visible_height
-            location_slot.visible = visible_height > 0
-            if on_header_scroll is not None:
-                on_header_scroll(offset)
-            location_slot.update()
-
-    # Reserve the expanded header's space in the list so collapsing it never
-    # changes the scroll offset or shifts the forecast rows twice.
-    header_height = location_height + toggle_height + toggle_bottom_padding
     scroll_list = ft.ListView(
         key=f"forecast-list-{selected_tab}",
         expand=True,
         spacing=16,
-        padding=ft.Padding.only(left=16, right=16, top=header_height + 16, bottom=16),
-        on_scroll=collapse_location,
-        scroll_interval=24,
+        padding=ft.Padding.all(16),
         controls=[
             section_heading,
             forecast_card,
@@ -479,7 +414,6 @@ def build_forecast_view(
         expand=True,
         color=palette.accent,
         bgcolor=palette.card_bg,
-        edge_offset=header_height,
         on_refresh=on_refresh,
         content=scroll_list,
     )
@@ -487,32 +421,22 @@ def build_forecast_view(
         expand=True,
         spacing=0,
         controls=[
+            navigation_top_bar(
+                weather.location.name,
+                palette,
+                on_back,
+                back_tooltip="Back to Home",
+                bottom_padding=8,
+                title_size=22,
+                title_weight=ft.FontWeight.W_400,
+                title_max_lines=2,
+            ),
             ft.Container(
-                padding=ft.Padding.only(left=16, right=16, top=16, bottom=8),
+                padding=ft.Padding.only(left=16, right=16, bottom=8),
                 bgcolor=palette.bg_top,
-                content=top_bar,
+                content=tab_toggle,
             ),
-            ft.Stack(
-                expand=True,
-                fit=ft.StackFit.EXPAND,
-                controls=[
-                    refresh_list,
-                    ft.Container(
-                        top=0, left=0, right=0,
-                        bgcolor=palette.bg_top,
-                        content=ft.Column(
-                            tight=True,
-                            spacing=0,
-                            controls=[
-                                location_slot,
-                                ft.Container(
-                                    padding=ft.Padding.only(left=16, right=16, bottom=toggle_bottom_padding),
-                                    content=tab_toggle,
-                                ),
-                            ],
-                        ),
-                    ),
-                ],
-            ),
+            scroll_edge_divider(scroll_list, palette),
+            refresh_list,
         ],
     )
