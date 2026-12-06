@@ -127,7 +127,7 @@ def build_forecast_details_view(
     on_back: Callable[[], None],
     on_refresh: Callable[[], Awaitable[None]],
     cached_period: bool = False,
-) -> ft.RefreshIndicator:
+) -> ft.Control:
     def secondary(value: str, size: int = 13) -> ft.Text:
         return ft.Text(value, size=size, color=palette.text_secondary)
 
@@ -210,35 +210,40 @@ def build_forecast_details_view(
             ],
         }
 
-        def metric_cell(content: ft.Control, *, pinned: bool = False) -> ft.Container:
+        def timeline_cell(
+            content: ft.Control, *, pinned: bool = False, is_time: bool = False,
+            background: str | None = None,
+        ) -> ft.Container:
             return ft.Container(
                 content=content,
                 height=48,
                 alignment=ft.Alignment.CENTER_LEFT if pinned else ft.Alignment.CENTER,
-                padding=ft.Padding.only(left=16 if pinned else 8, right=8),
-                border=ft.Border.only(top=ft.BorderSide(1, palette.divider)),
+                padding=ft.Padding.only(left=16, right=8) if pinned else None,
+                bgcolor=background,
+                border=None if is_time else ft.Border.only(top=ft.BorderSide(1, palette.divider)),
             )
 
         def label(text: str) -> ft.Text:
             return ft.Text(text, size=13, weight=ft.FontWeight.W_500, color=palette.text_secondary)
 
+        def metric_label(name: str, symbol: str) -> ft.Container:
+            lines = [label(name)]
+            if symbol:
+                lines.append(secondary(f"({symbol})", 12))
+            return timeline_cell(ft.Column(
+                tight=True, spacing=0, horizontal_alignment=ft.CrossAxisAlignment.START,
+                controls=lines,
+            ), pinned=True)
+
         def render_hours(mode: str) -> None:
             rows = metrics[mode]
-            header_height = 98
             hour_width = 66
             pinned_cells = [
-                ft.Container(height=header_height, padding=ft.Padding.only(left=16, top=8, right=8, bottom=8), content=ft.Column(
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    controls=[label("Hour"), label(f"Temp. ({temperature_unit})")],
-                )),
+                timeline_cell(heading("Time", 13), pinned=True, is_time=True),
+                timeline_cell(label("Condition"), pinned=True),
+                metric_label("Temp.", temperature_unit),
+                *(metric_label(name, symbol) for name, symbol, _ in rows),
             ]
-            for name, symbol, _ in rows:
-                lines = [label(name)]
-                if symbol:
-                    lines.append(secondary(f"({symbol})", 12))
-                pinned_cells.append(metric_cell(ft.Column(
-                    tight=True, spacing=0, controls=lines,
-                ), pinned=True))
 
             columns = []
             for hour in hours:
@@ -247,35 +252,27 @@ def build_forecast_details_view(
                 if selected and moment.date() != weather.forecast_time(selected).date():
                     time = f"{moment:%a} {time}"
                 temperature = format_temp(hour.temperature_c, unit)
-                cells = [ft.Container(
-                    height=header_height, width=hour_width,
-                    alignment=ft.Alignment.CENTER,
-                    padding=ft.Padding.symmetric(vertical=8),
-                    content=ft.Column(
-                        spacing=0,
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            heading(time, 13),
-                            ft.Container(width=30, height=30, alignment=ft.Alignment.CENTER,
-                                         content=weather_icon(hour.icon_key, palette, size=26)),
-                            heading(temperature, 16),
-                        ],
+                is_selected = hour.time_iso == selected
+                cells = [
+                    timeline_cell(
+                        heading(time, 13), is_time=True,
+                        background=None if is_selected else palette.card_bg,
                     ),
-                )]
+                    timeline_cell(weather_icon(hour.icon_key, palette, size=26)),
+                    timeline_cell(heading(temperature.removesuffix("°"), 16)),
+                ]
                 description = [time, wmo_to_info(hour.weather_code, hour.is_day)[0], f"Temperature {temperature}{unit}"]
                 if hour.weather_code >= 51:
                     description.append(f"Condition {weather.hour_window(hour.time_iso)}")
                 for name, symbol, read in rows:
                     value = read(hour)
                     available = value != "Unavailable"
-                    cells.append(metric_cell(heading(value if available else "—", 14)))
+                    cells.append(timeline_cell(heading(value if available else "—", 14)))
                     reading = f"{name} {value} {symbol if available else ''}".strip()
                     if name in ("Chance", "Amount", "Peak gust", "UV index"):
                         reading += f" from {weather.hour_window(hour.time_iso)}"
                     description.append(reading)
 
-                is_selected = hour.time_iso == selected
                 columns.append(ft.Semantics(
                     label=", ".join(description), selected=is_selected,
                     exclude_semantics=True, container=True,
@@ -353,7 +350,6 @@ def build_forecast_details_view(
         ],
     )
     controls: list[ft.Control] = [
-        top_bar,
         weather_hero_card(
             palette,
             icon_key=item.icon_key,
@@ -420,12 +416,23 @@ def build_forecast_details_view(
     controls.append(
         ft.Container(alignment=ft.Alignment.CENTER, content=secondary("Powered by Open-Meteo", 12))
     )
-    return ft.RefreshIndicator(
+    return ft.Column(
         expand=True,
-        color=palette.accent,
-        bgcolor=palette.card_bg,
-        on_refresh=on_refresh,
-        content=ft.ListView(expand=True, spacing=14, padding=16, controls=controls),
+        spacing=0,
+        controls=[
+            ft.Container(
+                padding=ft.Padding.only(left=16, right=16, top=16),
+                bgcolor=palette.bg_top,
+                content=top_bar,
+            ),
+            ft.RefreshIndicator(
+                expand=True,
+                color=palette.accent,
+                bgcolor=palette.card_bg,
+                on_refresh=on_refresh,
+                content=ft.ListView(expand=True, spacing=14, padding=16, controls=controls),
+            ),
+        ],
     )
 
 

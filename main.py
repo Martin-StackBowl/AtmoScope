@@ -33,6 +33,7 @@ class AtmoScopeApp:
         self.page = page
         self.settings, self.weather = load_state()
         self.forecast_tab: str = "hourly"  # "hourly" | "daily"
+        self._forecast_header_scroll = 0.0
         self._forecast_detail: tuple[WeatherData, ForecastItem] | None = None
         self._forecast_list_weather: WeatherData | None = None
         self.is_loading: bool = self.weather is None
@@ -138,6 +139,8 @@ class AtmoScopeApp:
                 on_back=self._go_back,
                 on_refresh=self._on_manual_refresh,
                 on_open_details=lambda item: self._go_forecast_details(weather, item),
+                header_scroll=self._forecast_header_scroll,
+                on_header_scroll=self._on_forecast_header_scroll,
             )
         elif view.route == "/forecast/details" and self._forecast_detail is not None:
             weather, item = self._forecast_detail
@@ -584,6 +587,7 @@ class AtmoScopeApp:
         if self.weather is None:
             return
         self.forecast_tab = "hourly"
+        self._forecast_header_scroll = 0.0
         self._open_screen("/forecast")
 
     def _go_forecast_details(self, weather: WeatherData, item: ForecastItem) -> None:
@@ -616,8 +620,13 @@ class AtmoScopeApp:
             self._go_back()
 
     def _on_forecast_tab_change(self, tab: str) -> None:
+        if self.forecast_tab != tab:
+            self._forecast_header_scroll = 0.0
         self.forecast_tab = tab
         self.render()
+
+    def _on_forecast_header_scroll(self, offset: float) -> None:
+        self._forecast_header_scroll = offset
 
     def _go_settings(self) -> None:
         self._open_screen("/settings")

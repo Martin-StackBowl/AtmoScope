@@ -22,7 +22,7 @@ def build_settings_view(
     """Build the full-page Settings screen."""
 
     top_bar = ft.Row(
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        spacing=10,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             ft.IconButton(
@@ -34,6 +34,12 @@ def build_settings_view(
                 height=44,
                 tooltip="Back to Home",
                 on_click=lambda _: on_back(),
+            ),
+            ft.Text(
+                "Preferences",
+                size=20,
+                weight=ft.FontWeight.BOLD,
+                color=palette.text_primary,
             ),
         ],
     )
@@ -185,13 +191,6 @@ def build_settings_view(
         spacing=16,
         padding=ft.Padding.symmetric(horizontal=16, vertical=16),
         controls=[
-            top_bar,
-            ft.Text(
-                "Preferences",
-                size=26,
-                weight=ft.FontWeight.BOLD,
-                color=palette.text_primary,
-            ),
             appearance_section,
             units_section,
             about_section,
@@ -205,5 +204,15 @@ def build_settings_view(
             end=ft.Alignment.BOTTOM_CENTER,
             colors=[palette.bg_top, palette.bg_bottom],
         ),
-        content=scroll_list,
+        content=ft.Column(
+            spacing=0,
+            controls=[
+                ft.Container(
+                    padding=ft.Padding.only(left=16, right=16, top=16),
+                    bgcolor=palette.bg_top,
+                    content=top_bar,
+                ),
+                scroll_list,
+            ],
+        ),
     )
