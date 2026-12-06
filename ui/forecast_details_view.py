@@ -252,10 +252,7 @@ def build_forecast_details_view(
             )
             columns = []
             for index, hour in enumerate(hours):
-                moment = weather.forecast_time(hour.time_iso)
                 time = weather.clock_label(hour.time_iso)
-                if selected and moment.date() != weather.forecast_time(selected).date():
-                    time = f"{moment:%a} {time}"
                 temperature = format_temp(hour.temperature_c, unit)
                 is_selected = hour.time_iso == selected
                 cells = [

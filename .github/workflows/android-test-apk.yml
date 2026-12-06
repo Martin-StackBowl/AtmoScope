@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Test pinned navigation, scroll dividers, and the forecast timeline.
+# Test the hourly timeline across midnight with time-only labels.
