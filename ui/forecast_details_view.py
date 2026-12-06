@@ -298,16 +298,11 @@ def build_forecast_details_view(
                     ft.Row(expand=True, spacing=0, scroll=ft.ScrollMode.AUTO, controls=columns),
                 ]),
             )
-            notes = {
-                    "weather": "Precipitation covers the hour ending at each time.",
-                "wind": "Peak gust covers the hour ending at each time.",
-                "sky": "UV is averaged over the hour ending at each time.",
-            }
-            controls = [segmented_control(options=modes, selected_value=mode, on_select=change_mode,
-                                          palette=palette, height=36)]
-            if mode in notes:
-                controls.append(secondary(notes[mode], 12))
-            detail.content = ft.Column(spacing=8, controls=[*controls, table])
+            detail.content = ft.Column(spacing=8, controls=[
+                segmented_control(options=modes, selected_value=mode, on_select=change_mode,
+                                  palette=palette, height=36),
+                table,
+            ])
 
         def change_mode(mode: str) -> None:
             render_hours(mode)

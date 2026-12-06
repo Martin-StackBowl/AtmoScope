@@ -179,10 +179,10 @@ def build_forecast_view(
     ) -> ft.Row:
         temperature_size = 19 if low_temperature is None else 17
         chance_icon = None
-        chance_text = None
+        chance_value = None
         if rain_chance is not None:
             chance_icon = ft.Icon(ft.Icons.WATER_DROP_ROUNDED, size=13, color=palette.accent)
-            chance_text = ft.Text(
+            chance_value = ft.Text(
                 f"{rain_chance:.0f}%",
                 size=12,
                 weight=ft.FontWeight.W_500,
@@ -191,7 +191,7 @@ def build_forecast_view(
             )
         cells: list[ft.Control] = [
             ft.Container(width=rain_icon_width, alignment=ft.Alignment.CENTER_RIGHT, content=chance_icon),
-            ft.Container(width=rain_value_width, alignment=ft.Alignment.CENTER_LEFT, content=chance_text),
+            ft.Container(width=rain_value_width, alignment=ft.Alignment.CENTER_LEFT, content=chance_value),
             ft.Container(
                 width=weather_icon_width,
                 height=34,
@@ -313,21 +313,11 @@ def build_forecast_view(
         ],
     )
 
-    heading = ft.Column(
-        spacing=2,
-        controls=[
-            ft.Text(
-                "Your forecast",
-                size=26,
-                weight=ft.FontWeight.BOLD,
-                color=palette.text_primary,
-            ),
-            ft.Text(
-                "Understand how the weather will change.",
-                size=14,
-                color=palette.text_secondary,
-            ),
-        ],
+    heading = ft.Text(
+        "Your forecast",
+        size=26,
+        weight=ft.FontWeight.BOLD,
+        color=palette.text_primary,
     )
 
     tab_toggle = segmented_control(
@@ -340,13 +330,7 @@ def build_forecast_view(
 
     rows: list[ft.Control] = []
     if selected_tab == "hourly":
-        section_note = "Precipitation covers the hour ending at each time."
-        section_header = ft.Text(
-            "Hourly forecast",
-            size=17,
-            weight=ft.FontWeight.BOLD,
-            color=palette.text_primary,
-        )
+        section_title = "Hourly forecast"
         hourly_list = weather.upcoming_hours(now)
         interval_hours = weather.upcoming_hours(now, ending_today=True)
         midnight = next((hour for hour in interval_hours
@@ -413,13 +397,7 @@ def build_forecast_view(
     else:
         upcoming_days = [item for item in weather.daily if item.date_iso >= now.date().isoformat()]
         days = upcoming_days or weather.daily
-        section_note = "Conditions may occur for only part of the day. Percentages show the highest hourly chance of precipitation."
-        section_header = ft.Text(
-                "7-day forecast" if upcoming_days else "Saved forecast",
-                size=17,
-                weight=ft.FontWeight.BOLD,
-                color=palette.text_primary,
-            )
+        section_title = "7-day forecast" if upcoming_days else "Saved forecast"
         for idx, item in enumerate(days):
             condition = daily_condition(item, weather, compact=True)
             condition_description = daily_condition(item, weather)
@@ -460,6 +438,8 @@ def build_forecast_view(
                     )
                 )
 
+    section_heading = ft.Text(section_title, size=17, weight=ft.FontWeight.BOLD, color=palette.text_primary)
+
     forecast_card = ft.Container(
         padding=ft.Padding.all(card_padding),
         border_radius=24,
@@ -476,10 +456,7 @@ def build_forecast_view(
             top_bar,
             heading,
             tab_toggle,
-            ft.Column(spacing=4, controls=[
-                section_header,
-                ft.Text(section_note, size=12, color=palette.text_secondary),
-            ]),
+            section_heading,
             forecast_card,
             ft.Container(
                 padding=ft.Padding.only(top=4, bottom=12),

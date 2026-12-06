@@ -126,8 +126,6 @@ def daily_condition(item: DailyForecastItem, weather: WeatherData, *, compact: b
             if len(parts) == 1:
                 part = ("Overnight", "Morning", "Afternoon", "Evening")[parts.pop()]
                 return f"{part} {label.lower()}"
-    if code in (56, 57, 66, 67, 82, 85, 86, 95, 97):
-        return label
     return f"{label} possible"
 
 

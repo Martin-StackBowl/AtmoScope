@@ -186,21 +186,11 @@ def build_settings_view(
         padding=ft.Padding.symmetric(horizontal=16, vertical=16),
         controls=[
             top_bar,
-            ft.Column(
-                spacing=2,
-                controls=[
-                    ft.Text(
-                        "Preferences",
-                        size=26,
-                        weight=ft.FontWeight.BOLD,
-                        color=palette.text_primary,
-                    ),
-                    ft.Text(
-                        "Customise your AtmoScope experience.",
-                        size=14,
-                        color=palette.text_secondary,
-                    ),
-                ],
+            ft.Text(
+                "Preferences",
+                size=26,
+                weight=ft.FontWeight.BOLD,
+                color=palette.text_primary,
             ),
             appearance_section,
             units_section,

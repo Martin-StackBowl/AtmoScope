@@ -112,21 +112,11 @@ def build_home_view(
         ],
     )
 
-    greeting = ft.Column(
-        spacing=2,
-        controls=[
-            ft.Text(
-                _greeting_text(),
-                size=26,
-                weight=ft.FontWeight.BOLD,
-                color=palette.text_primary,
-            ),
-            ft.Text(
-                "Here's the current weather for your area.",
-                size=14,
-                color=palette.text_secondary,
-            ),
-        ],
+    greeting = ft.Text(
+        _greeting_text(),
+        size=26,
+        weight=ft.FontWeight.BOLD,
+        color=palette.text_primary,
     )
 
     body_controls: list[ft.Control] = [header, greeting, search_bar]
