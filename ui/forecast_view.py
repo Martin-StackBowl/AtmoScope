@@ -12,7 +12,7 @@ from models import AppSettings, ForecastItem, HourlyForecastItem, WeatherData
 from services.weather_api import daily_condition, wmo_to_info
 from services.storage import format_temp
 from ui.theme import ThemePalette
-from ui.widgets import navigation_top_bar, scroll_edge_divider, segmented_control, weather_detail_card, weather_icon
+from ui.widgets import navigation_top_bar, segmented_control, weather_detail_card, weather_icon
 
 
 def _forecast_quick_view(
@@ -427,8 +427,6 @@ def build_forecast_view(
                 on_back,
                 back_tooltip="Back to Home",
                 bottom_padding=8,
-                title_size=22,
-                title_weight=ft.FontWeight.W_400,
                 title_max_lines=2,
             ),
             ft.Container(
@@ -436,7 +434,6 @@ def build_forecast_view(
                 bgcolor=palette.bg_top,
                 content=tab_toggle,
             ),
-            scroll_edge_divider(scroll_list, palette),
             refresh_list,
         ],
     )

@@ -247,8 +247,6 @@ def navigation_top_bar(
     *,
     back_tooltip: str,
     bottom_padding: int = 0,
-    title_size: int = 20,
-    title_weight: ft.FontWeight = ft.FontWeight.BOLD,
     title_max_lines: int = 1,
 ) -> ft.Container:
     return ft.Container(
@@ -273,8 +271,8 @@ def navigation_top_bar(
                 ft.Text(
                     title,
                     expand=True,
-                    size=title_size,
-                    weight=title_weight,
+                    size=22,
+                    weight=ft.FontWeight.W_400,
                     color=palette.text_primary,
                     max_lines=title_max_lines,
                     overflow=ft.TextOverflow.ELLIPSIS,
@@ -282,20 +280,6 @@ def navigation_top_bar(
             ],
         ),
     )
-
-
-def scroll_edge_divider(scroll_list: ft.ListView, palette: ThemePalette) -> ft.Container:
-    """Show the header edge once the list has scrolled past its top padding."""
-    divider = ft.Container(height=1, bgcolor=palette.divider, opacity=0)
-
-    async def update_divider(event: ft.OnScrollEvent) -> None:
-        opacity = 1 if event.pixels - event.min_scroll_extent >= 16 else 0
-        if divider.opacity != opacity:
-            divider.opacity = opacity
-            divider.update()
-
-    scroll_list.on_scroll = update_divider
-    return divider
 
 
 def segmented_control(

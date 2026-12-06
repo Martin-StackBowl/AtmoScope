@@ -8,7 +8,7 @@ import flet as ft
 
 from models import AppSettings
 from ui.theme import ThemePalette
-from ui.widgets import app_logo, navigation_top_bar, scroll_edge_divider, segmented_control
+from ui.widgets import app_logo, navigation_top_bar, segmented_control
 
 
 def build_settings_view(
@@ -185,7 +185,6 @@ def build_settings_view(
             spacing=0,
             controls=[
                 navigation_top_bar("Preferences", palette, on_back, back_tooltip="Back to Home"),
-                scroll_edge_divider(scroll_list, palette),
                 scroll_list,
             ],
         ),

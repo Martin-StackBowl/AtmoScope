@@ -12,7 +12,7 @@ from models import DailyForecastItem, ForecastItem, HourlyForecastItem, WeatherD
 from services.storage import format_temp
 from services.weather_api import THUNDERSTORM_CODES, daily_condition, uv_category, wmo_to_info
 from ui.theme import ThemePalette
-from ui.widgets import navigation_top_bar, scroll_edge_divider, segmented_control, weather_hero_card, weather_icon
+from ui.widgets import navigation_top_bar, segmented_control, weather_hero_card, weather_icon
 
 
 def _number(value: float | None, unit: str, decimals: int = 0) -> str:
@@ -298,7 +298,7 @@ def build_forecast_details_view(
                     ft.Row(expand=True, spacing=0, scroll=ft.ScrollMode.AUTO, controls=columns),
                 ]),
             )
-            detail.content = ft.Column(spacing=8, controls=[
+            detail.content = ft.Column(spacing=16, controls=[
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=16),
                     content=segmented_control(options=modes, selected_value=mode, on_select=change_mode,
@@ -313,8 +313,13 @@ def build_forecast_details_view(
 
         render_hours("weather")
         return surface(
-            ft.Container(padding=ft.Padding.symmetric(horizontal=16), content=heading(title)),
-            detail,
+            ft.Column(
+                spacing=16,
+                controls=[
+                    ft.Container(padding=ft.Padding.symmetric(horizontal=16), content=heading(title)),
+                    detail,
+                ],
+            ),
             padding=ft.Padding.symmetric(vertical=16),
         )
 
@@ -410,7 +415,6 @@ def build_forecast_details_view(
         spacing=0,
         controls=[
             navigation_top_bar("Full forecast", palette, on_back, back_tooltip="Back to forecast"),
-            scroll_edge_divider(scroll_list, palette),
             ft.RefreshIndicator(
                 expand=True,
                 color=palette.accent,
