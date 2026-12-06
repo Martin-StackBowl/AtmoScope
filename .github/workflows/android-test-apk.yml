@@ -46,4 +46,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Test forecast timing, automaticweather reconnect, and the Home update timestamp.
+# Test forecast timing, automati cweather reconnect, and the Home update timestamp.
